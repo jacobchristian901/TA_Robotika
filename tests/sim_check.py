@@ -9,12 +9,12 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot'))
-from lf_robot.line_sensing import image_to_bit, circle_mask, bits_to_int, weights_from_y     # noqa: E402
+from lf_robot.line_sensing import image_to_bit, circle_mask, bits_to_int, weights_from_y, FloorTexture     # noqa: E402
 from lf_robot.pid import LineFollowerPID                                                     # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--kp', type=float, default=1.5); ap.add_argument('--ki', type=float, default=0.05)
-ap.add_argument('--kd', type=float, default=0.0); ap.add_argument('--speed', type=float, default=0.3)
+ap.add_argument('--kp', type=float, default=0.36); ap.add_argument('--ki', type=float, default=0.047)
+ap.add_argument('--kd', type=float, default=0.015); ap.add_argument('--speed', type=float, default=0.3)
 ap.add_argument('--time', type=float, default=60.0)
 ap.add_argument('--x', type=float, default=1.378); ap.add_argument('--y', type=float, default=1.508)
 ap.add_argument('--yaw', type=float, default=math.pi)
@@ -25,29 +25,25 @@ a = ap.parse_args()
 TEX = os.path.join(ROOT, 'maps/models/track/meshes/track.png')
 tex = np.array(Image.open(TEX).convert('RGB')); TH, TW = tex.shape[:2]
 MW, MH = 3.3, 4.4
-# posisi sensor di base_footprint (x depan, y kiri) - SAMA dengan urdf/lf_robot.urdf.xacro
-SENSOR_X = [0.105, 0.1473, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.1473, 0.105]
-SENSOR_Y = [0.052, 0.036, 0.028, 0.020, 0.012, 0.004, -0.004, -0.012, -0.020, -0.028, -0.036, -0.052]
-IR_R, IR_W = 0.0025, 16
-MASK = circle_mask(IR_W, IR_W)
-_g = (np.arange(IR_W) - (IR_W - 1) / 2) / (IR_W / 2) * IR_R         # offset piksel gambar IR (m)
-GU, GV = np.meshgrid(_g, _g)
-
-def ground(x, y):
-    px = np.clip(((x / MW + 0.5) * TW).astype(int), 0, TW - 1)
-    py = np.clip(((0.5 - y / MH) * TH).astype(int), 0, TH - 1)
-    return tex[py, px]
+# posisi sensor di base_footprint (x depan, y kiri) - SAMA dengan urdf/lf_robot.urdf.xacro (skala S) dan
+# memakai kode patch yang sama dgn ir_sensor_node mode texture (FloorTexture.patch + image_to_bit)
+S = 0.8
+# huruf U: 6 sensor rapat di tengah papan depan + 3 menyebar tiap sisi (sudut & lengan)
+SENSOR_X = [v * S for v in [0.105, 0.126, 0.1473] + [0.152] * 6 + [0.1473, 0.126, 0.105]]
+SENSOR_Y = [v * S for v in [0.052, 0.0465, 0.036, 0.0215, 0.0129, 0.0043, -0.0043, -0.0129, -0.0215, -0.036, -0.0465, -0.052]]
+PITCH = 0.0086 * S
+IR_R, IR_PX = 0.0025 * S, 8
+MASK = circle_mask(IR_PX, IR_PX)
+FLOOR = FloorTexture(tex, MW, MH)
 
 def ir_image(sx, sy, x, y, th):
-    """Gambar 16x16 yang dilihat kamera IR ber-posisi (sx, sy) di robot (x, y, th)."""
-    wx = x + sx * math.cos(th) - sy * math.sin(th)
-    wy = y + sx * math.sin(th) + sy * math.cos(th)
-    return ground(wx + GU * math.cos(th) - GV * math.sin(th), wy + GU * math.sin(th) + GV * math.cos(th))
+    """Patch mini yang dilihat sensor ber-posisi (sx, sy) di robot (x, y, th)."""
+    return FLOOR.patch(x + sx * math.cos(th) - sy * math.sin(th), y + sx * math.sin(th) + sy * math.cos(th), IR_R, IR_PX)
 
-p = dict(kp=a.kp, ki=a.ki, kd=a.kd, setpoint=0.0, base_speed=a.speed, turn_slowdown=0.05,
-         max_angular=2.0, integral_limit=5.0, lost_speed=0.1, lost_angular=2.0, lost_sweep_angle=3.14,
-         junction_sequence=a.seq, junction_policy=a.policy)
-pid = LineFollowerPID(weights_from_y(SENSOR_Y, 0.008))
+p = dict(kp=a.kp, ki=a.ki, kd=a.kd, setpoint=0.0, base_speed=a.speed, turn_slowdown=0.1,
+         max_angular=2.0, integral_limit=40.0, lost_speed=0.1, lost_angular=2.0, lost_sweep_angle=3.14,
+         junction_sequence=a.seq, junction_policy=a.policy, block_rear_min=2, mode_switch_time=0.12)
+pid = LineFollowerPID(weights_from_y(SENSOR_Y, PITCH), front=(2, 9))
 x, y, th = a.x, a.y, a.yaw
 dt = 1 / 60
 path, lost_frames, first_state, mode_trace = [], 0, None, []

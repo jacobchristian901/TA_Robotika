@@ -18,10 +18,10 @@ DEFAULTS = {
     'lost_speed': 0.02, 'lost_angular': 1.5, 'sensor_timeout': 0.5,
     'memory_decay': 0.85, 'steer_memory_weight': 0.5, 'trend_weight': 0.5, 'lost_sweep_angle': 1.2,
     # percabangan / area hitam / garis putus-putus (lihat docstring pid.py)
-    'line_width_max': 5.5, 'cross_margin': 3.5, 'corner_margin': 3.0, 'merge_gap': 1.5,
+    'line_width_max': 4.5, 'cross_margin': 3.0, 'corner_margin': 2.5, 'merge_gap': 2.0,
     'junction_confirm_time': 0.04, 'junction_clear_time': 0.15, 'junction_speed_scale': 0.6,
-    'block_enter_count': 7, 'block_exit_count': 4, 'mode_switch_time': 0.10, 'white_speed_scale': 0.8,
-    'island_black_min': 5, 'island_gap_max': 4.5, 'anchor_alpha': 0.25,
+    'block_enter_count': 7, 'block_exit_count': 4, 'mode_switch_time': 0.20, 'white_speed_scale': 0.8,
+    'island_black_min': 6, 'island_gap_max': 4.0, 'anchor_alpha': 0.25, 'block_rear_min': 0,
     'gap_grace_time': 0.25, 'gap_speed_scale': 0.6, 'gap_steer_keep': 0.3,
 }
 # parameter teks (tidak ada rentang angka)
@@ -39,12 +39,11 @@ RANGES = {
     'merge_gap': (0.5, 4.0), 'junction_confirm_time': (0.0, 1.0), 'junction_clear_time': (0.0, 2.0),
     'junction_speed_scale': (0.05, 1.0), 'block_enter_count': (3, 12), 'block_exit_count': (0, 9),
     'mode_switch_time': (0.0, 2.0), 'white_speed_scale': (0.05, 1.0), 'island_black_min': (3, 12),
-    'island_gap_max': (1.0, 12.0), 'anchor_alpha': (0.01, 1.0),
+    'island_gap_max': (1.0, 12.0), 'anchor_alpha': (0.01, 1.0), 'block_rear_min': (0, 2),
     'gap_grace_time': (0.0, 2.0), 'gap_speed_scale': (0.05, 1.0), 'gap_steer_keep': (0.0, 1.0),
 }
-STARTUP_ONLY = ('sensor_y', 'sensor_pitch', 'history_len')   # hanya dibaca saat start
-SENSOR_Y = [0.052, 0.036, 0.028, 0.020, 0.012, 0.004,
-            -0.004, -0.012, -0.020, -0.028, -0.036, -0.052]
+STARTUP_ONLY = ('sensor_y', 'sensor_pitch', 'history_len', 'front_idx')   # hanya dibaca saat start
+SENSOR_Y = [round((5.5 - i) * 0.0086 * 0.8, 5) for i in range(12)]   # cadangan; nilai asli dari yaml
 
 
 class LineFollowerNode(Node):
@@ -54,7 +53,7 @@ class LineFollowerNode(Node):
         dyn = ParameterDescriptor(dynamic_typing=True)
         d = lambda k, v: self.declare_parameter(k, v, dyn)
         d('state_topic', '/line_sensor/state'); d('cmd_topic', '/cmd_vel')
-        d('sensor_y', SENSOR_Y); d('sensor_pitch', 0.008); d('history_len', 15)
+        d('sensor_y', SENSOR_Y); d('sensor_pitch', 0.00688); d('front_idx', [2, 9]); d('history_len', 15)
         d('enabled', True)
         for k, v in DEFAULTS.items():
             d(k, v)
@@ -80,7 +79,8 @@ class LineFollowerNode(Node):
         self.startup = {k: self.get_parameter(k).value for k in STARTUP_ONLY}
         sensor_y = [float(v) for v in self.startup['sensor_y']]
         self.pid = LineFollowerPID(weights_from_y(sensor_y, float(self.startup['sensor_pitch'])),
-                                   int(self.startup['history_len']))
+                                   int(self.startup['history_len']),
+                                   front=[int(v) for v in self.startup['front_idx']])
 
         self.add_on_set_parameters_callback(self.on_params)
         self.pub = self.create_publisher(Twist, self.get_parameter('cmd_topic').value, 10)

@@ -62,3 +62,26 @@ def find_clusters(bits, weights):
         else:
             i += 1
     return out
+
+
+class FloorTexture:
+    """Texture lantai (gambar track) yang dibaca langsung: pengganti kamera IR tanpa render Gazebo.
+    Satu sensor = bintik bulat berjari-jari 'radius' (m) di posisi dunia (x, y); bintik dibagi grid px x px,
+    tiap titik diambil dari texture -> patch RGB mini yang SAMA bentuknya dgn gambar kamera IR -> image_to_bit.
+    Gambar: atas = +Y, kanan = +X, pusat = (cx, cy)."""
+
+    def __init__(self, rgb, width, height, cx=0.0, cy=0.0):
+        self.img = rgb
+        self.th, self.tw = rgb.shape[:2]
+        self.w, self.h, self.cx, self.cy = width, height, cx, cy
+
+    def patch(self, x, y, radius, px=8):
+        """Return (px x px x 3 uint8) patch di sekitar (x, y). Di luar texture = putih (lantai kosong)."""
+        g = (np.arange(px) - (px - 1) / 2.0) / (px / 2.0) * radius
+        gx, gy = np.meshgrid(g, g)
+        u = np.floor(((x + gx - self.cx) / self.w + 0.5) * self.tw).astype(int)
+        v = np.floor((0.5 - (y + gy - self.cy) / self.h) * self.th).astype(int)
+        ok = (u >= 0) & (u < self.tw) & (v >= 0) & (v < self.th)
+        out = np.full((px, px, 3), 255, np.uint8)
+        out[ok] = self.img[v[ok], u[ok]]
+        return out

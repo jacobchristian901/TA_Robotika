@@ -1,6 +1,6 @@
 """Controller PID + penanganan situasi khusus lintasan (tanpa ROS, bisa diuji offline).
 
-Situasi yang ditangani (semua dari 12 bit sensor, tanpa info lain):
+Situasi yang ditangani (semua dari bit sensor, tanpa info lain):
   1. Garis biasa        : satu kelompok sensor aktif, lebar <= line_width_max -> PID pada posisi rata-ratanya.
   2. Percabangan        : >= 2 kelompok terpisah (Y/T) atau satu kelompok yang melebar ke KEDUA sisi posisi
                           garis terakhir (persilangan/garis melintang). Kandidat jalur dikumpulkan, lalu
@@ -8,7 +8,7 @@ Situasi yang ditangani (semua dari 12 bit sensor, tanpa info lain):
                           atau junction_policy (straight|left|right) bila urutan habis. Pilihan DIKUNCI
                           selama percabangan berlangsung supaya tidak berpindah-pindah cabang.
   3. Garis putus-putus  : garis hilang sebentar (<= gap_grace_time) -> lurus terus (bukan langsung berputar).
-  4. Area hitam         : banyak sensor hitam, termasuk sensor belakang-luar (0,11) -> mode 'white':
+  4. Area hitam         : banyak sensor hitam, dan bertahan >= mode_switch_time (agar garis melintang yg hanya lewat sekejap tak dihitung) -> mode 'white':
                           bit dibalik, yang dilacak adalah GARIS PUTIH di dalam area hitam.
                           Keluar area (hampir semua sensor putih) -> kembali ke mode 'black'.
   5. Garis hilang total : sapuan (ingatan arah + sapuan makin lebar) seperti sebelumnya.
@@ -21,11 +21,13 @@ DIR_WORDS = {'l': 'left', 'left': 'left', 'kiri': 'left', 's': 'straight', 'stra
 
 
 class LineFollowerPID:
-    def __init__(self, weights, history_len=15):
+    def __init__(self, weights, history_len=15, front=None):
         self.weights = list(weights)
         self.n = len(self.weights)
         self.half = max(abs(w) for w in self.weights)
-        self.front = (1, self.n - 2)       # 12 sensor: idx 0 & 11 = ujung lengan U (belakang), idx 1..10 = baris depan
+        # Baris sensor lurus & rata -> semua sensor ikut menentukan jalur. Isi front=(lo, hi) hanya bila ada sensor
+        # yang posisinya lebih ke belakang (mis. ujung lengan U): kelompok yang tidak menyentuh baris depan diabaikan.
+        self.front = tuple(front) if front else (0, self.n - 1)
         self.history = deque(maxlen=int(history_len))   # (posisi garis, perintah angular) terbaru di kanan
         self.events = deque(maxlen=100)                 # pesan kejadian (ganti mode, percabangan) untuk di-log node
         self.reset()
@@ -50,6 +52,7 @@ class LineFollowerPID:
         self.j_choice = 'straight'
         self.j_clear_t = 0.0
         self.j_seen_t = 0.0
+        self.j_age = 99.0           # umur percabangan terakhir (s)
         self.j_count = 0
 
     def _log(self, msg):
@@ -97,7 +100,7 @@ class LineFollowerPID:
     def _analyze(self, bits, p):
         """Return (kind, nilai): None bila tidak ada garis; ('line'|'wide'|'island', posisi);
         atau ('junction', [kandidat posisi])."""
-        cl = self._merge(find_clusters(bits, self.weights), p.get('merge_gap', 1.5))
+        cl = self._merge(find_clusters(bits, self.weights), p.get('merge_gap', 2.0))
         if not cl:
             return None, None
         # Hidung berbentuk U: sensor belakang-luar (idx 0 dan 11) melihat garis miring sebagai 'gema' terpisah.
@@ -106,40 +109,43 @@ class LineFollowerPID:
         front = [c for c in cl if any(lo <= i <= hi for i in range(c['i0'], c['i1'] + 1))]
         if front:
             cl = front
-        hw = p.get('line_width_max', 5.5)
+        hw = p.get('line_width_max', 4.5)
         if len(cl) == 1:
             c = cl[0]
             if c['width'] <= hw:
                 return 'line', c['pos']
-            m = p.get('cross_margin', 3.5)
+            m = p.get('cross_margin', 3.0)
             lp = self.line_pos
             l_ext, r_ext = lp - c['wmin'], c['wmax'] - lp
             if l_ext >= m and r_ext >= m:
                 # melebar ke dua sisi: persilangan / garis melintang -> tiga jalur (ujung kiri, lurus, ujung kanan)
                 return 'junction', [c['wmin'] + hw / 2, lp, c['wmax'] - hw / 2]
-            if max(l_ext, r_ext) >= p.get('corner_margin', 3.0):
+            if max(l_ext, r_ext) >= p.get('corner_margin', 2.5):
                 return 'wide', c['pos']                  # tikungan tajam: melebar jauh ke satu sisi -> ikuti titik tengahnya
             return 'wide', p.get('setpoint', 0.0)        # melebar sedikit (cabang menyatu): BEKUKAN setir (lurus), jangan tertarik cabang
-        if (self.mode == 'black' and len(cl) == 2 and sum(bits) >= p.get('island_black_min', 5)
-                and cl[1]['wmin'] - cl[0]['wmax'] - 1.0 <= p.get('island_gap_max', 4.5)):
+        if (self.mode == 'black' and len(cl) == 2 and sum(bits) >= p.get('island_black_min', 6)
+                and cl[1]['wmin'] - cl[0]['wmax'] - 1.0 <= p.get('island_gap_max', 4.0)):
             # hitam di kiri DAN kanan celah sempit = tepi area hitam dengan garis putih di tengahnya
             return 'island', (cl[0]['wmax'] + cl[1]['wmin']) / 2
         return 'junction', [c['pos'] for c in cl]
 
     def _update_mode(self, raw, dt, p):
         n_on = sum(raw)
-        rear = raw[0] + raw[-1]
+        rear = raw[0] + raw[-1]          # hanya dipakai bila block_rear_min > 0 (array berbentuk U)
         if self.mode == 'black':
-            cond = self.armed and n_on >= p.get('block_enter_count', 7) and rear >= 2
+            cond = self.armed and n_on >= p.get('block_enter_count', 7) and rear >= p.get('block_rear_min', 0)
         else:
             cond = n_on <= p.get('block_exit_count', 4)
         self.t_switch = self.t_switch + dt if cond else 0.0
-        if self.t_switch >= p.get('mode_switch_time', 0.10):
+        if self.t_switch >= p.get('mode_switch_time', 0.20):
             self.mode = 'white' if self.mode == 'black' else 'black'
             self.t_switch = 0.0
             self.history.clear()
             self.integral = 0.0
             self.lost = False
+            if self.mode == 'white' and self.in_junction and self.j_age < p.get('block_refund_time', 0.8) and self.j_count > 0:
+                self.j_count -= 1                        # 'percabangan' tadi ternyata tepi area hitam -> kembalikan jatahnya
+                self._log('percabangan sebelumnya = tepi area hitam, jatah urutan dikembalikan')
             self.in_junction = False
             self._log('masuk area hitam -> ikuti GARIS PUTIH' if self.mode == 'white'
                       else 'keluar area hitam -> ikuti garis hitam')
@@ -197,6 +203,7 @@ class LineFollowerPID:
     def step(self, state, dt, p):
         """state: int bitmask. p: dict parameter. Return (linear_x, angular_z)."""
         raw = int_to_bits(state, self.n)
+        self.j_age += dt
         self._update_mode(raw, dt, p)
         bits = raw if self.mode == 'black' else [1 - b for b in raw]
         kind, val = self._analyze(bits, p)
@@ -210,6 +217,7 @@ class LineFollowerPID:
                 self.j_seen_t += dt                      # harus bertahan sebentar: bukan gangguan sesaat
                 if self.j_seen_t >= p.get('junction_confirm_time', 0.04):
                     self.in_junction = True
+                    self.j_age = 0.0
                     # urutan keputusan hanya dipakai pada garis hitam; di area hitam selalu lurus
                     self.j_choice = self._next_choice(p) if self.mode == 'black' else 'straight'
                     if self.mode == 'black':

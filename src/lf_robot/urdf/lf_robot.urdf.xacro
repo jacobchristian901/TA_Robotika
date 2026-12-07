@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- LF_TARobo: URDF asli + (1) base_footprint dengan depan = +X, (2) arah putar roda diseragamkan,
-     (3) 16 sensor IR, masing-masing = kamera mini menghadap lantai, (4) plugin diff drive. -->
+     (3) 12 sensor IR, masing-masing = kamera mini menghadap lantai (atau mode texture tanpa render), (4) plugin diff drive. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="LF_TARobo">
 
   <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
@@ -16,11 +16,13 @@
        2*ir_patch_r di lantai; FOV dihitung dari tinggi ir_z. ir_z = 4 mm dipilih karena dari hasil ray-cast mesh
        base_link, pada tinggi ini kamera tidak melihat badan robot (pada 8 mm sebagian sensor melihatnya).
        Samakan dgn config/line_follower.yaml: jumlah sensor, black_threshold, on_ratio. -->
-  <xacro:arg name="ir_cameras" default="true"/>
+  <xacro:arg name="ir_cameras" default="true"/>        <!-- true = 12 kamera IR di Gazebo (berat tanpa GPU) -->
+  <xacro:arg name="ir_ground_truth" default="false"/>  <!-- true = publish pose asli utk mode texture (ringan) -->
+  <xacro:arg name="ir_rate" default="30"/>
   <xacro:property name="ir_z"        value="${0.004*s}"/>    <!-- tinggi kamera IR dari lantai (m) -->
   <xacro:property name="ir_patch_r"  value="${0.0025*s}"/>   <!-- radius bintik yang dilihat tiap sensor di lantai (m) -->
-  <xacro:property name="ir_w"        value="16"/>       <!-- resolusi kamera IR (px, persegi) -->
-  <xacro:property name="ir_rate"     value="30"/>       <!-- Hz -->
+  <xacro:property name="ir_w"        value="8"/>        <!-- resolusi kamera IR (px, persegi); kecil = cukup, biaya render ~tetap -->
+  <xacro:property name="ir_rate"     value="$(arg ir_rate)"/>  <!-- Hz tiap kamera -->
   <xacro:property name="wheel_r"      value="${0.0105*s}"/>
   <xacro:property name="wheel_sep"    value="${0.150*s}"/>   <!-- jarak pusat roda kiri-kanan, diukur dari STL -->
 
@@ -115,7 +117,7 @@
   <xacro:caster name="caster_front" x="0.150"/>
   <xacro:caster name="caster_rear"  x="-0.030"/>
 
-  <!-- ===== 16 sensor IR = 16 kamera mini (ir_0 = paling kiri ... ir_15 = paling kanan) =====
+  <!-- ===== 12 sensor IR (ir_0 = paling kiri ... ir_11 = paling kanan) =====
        Posisi (x,y) harus cocok dgn sensor_y di config/line_follower.yaml. Tiap kamera publish
        /ir_sensors/ir_<i>/image_raw; ir_sensor_node mengubah tiap gambar jadi 1 bit (hitam=1).
        Kotak merah hanya penanda visual, diletakkan DI ATAS kamera supaya tidak terlihat oleh kamera. -->
@@ -186,16 +188,33 @@
       <robot_base_frame>base_footprint</robot_base_frame>
     </plugin>
   </gazebo>
+  <!-- 12 sensor IR membentuk HURUF U mengikuti hidung robot: 6 sensor RAPAT di tengah papan depan
+       (x=0.152, jarak 8.6 mm), lalu 3 sensor tiap sisi menyebar ke sudut dan lengan U (idx 0,1,2 dan 9,10,11;
+       ujung lengan = x 0.105). Posisi diberi skala "s" di macro. Ray-cast: tak ada sensor yang melihat badan. -->
   <xacro:ir_sensor idx="0" x="0.105" y="0.052"/>
-  <xacro:ir_sensor idx="1" x="0.1473" y="0.036"/>
-  <xacro:ir_sensor idx="2" x="0.152" y="0.028"/>
-  <xacro:ir_sensor idx="3" x="0.152" y="0.02"/>
-  <xacro:ir_sensor idx="4" x="0.152" y="0.012"/>
-  <xacro:ir_sensor idx="5" x="0.152" y="0.004"/>
-  <xacro:ir_sensor idx="6" x="0.152" y="-0.004"/>
-  <xacro:ir_sensor idx="7" x="0.152" y="-0.012"/>
-  <xacro:ir_sensor idx="8" x="0.152" y="-0.02"/>
-  <xacro:ir_sensor idx="9" x="0.152" y="-0.028"/>
-  <xacro:ir_sensor idx="10" x="0.1473" y="-0.036"/>
+  <xacro:ir_sensor idx="1" x="0.126" y="0.0465"/>
+  <xacro:ir_sensor idx="2" x="0.1473" y="0.036"/>
+  <xacro:ir_sensor idx="3" x="0.152" y="0.0215"/>
+  <xacro:ir_sensor idx="4" x="0.152" y="0.0129"/>
+  <xacro:ir_sensor idx="5" x="0.152" y="0.0043"/>
+  <xacro:ir_sensor idx="6" x="0.152" y="-0.0043"/>
+  <xacro:ir_sensor idx="7" x="0.152" y="-0.0129"/>
+  <xacro:ir_sensor idx="8" x="0.152" y="-0.0215"/>
+  <xacro:ir_sensor idx="9" x="0.1473" y="-0.036"/>
+  <xacro:ir_sensor idx="10" x="0.126" y="-0.0465"/>
   <xacro:ir_sensor idx="11" x="0.105" y="-0.052"/>
+
+  <!-- Mode texture: pose asli robot (ground truth) dipakai ir_sensor_node untuk membaca texture lantai di bawah
+       tiap sensor tanpa render kamera. base_link di-lump ke base_footprint oleh Gazebo, jadi body = base_footprint
+       (bila log menyebut body tidak ditemukan, ganti ke base_link dan set gt_body_frame: base_link di yaml). -->
+  <xacro:if value="$(arg ir_ground_truth)">
+    <gazebo>
+      <plugin name="ir_ground_truth" filename="libgazebo_ros_p3d.so">
+        <ros><namespace>/ir_sensors</namespace><remapping>odom:=ground_truth</remapping></ros>
+        <body_name>base_footprint</body_name>
+        <frame_name>world</frame_name>
+        <update_rate>100.0</update_rate>
+      </plugin>
+    </gazebo>
+  </xacro:if>
 </robot>
