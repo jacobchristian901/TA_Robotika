@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Node sensor garis: 16 sensor IR virtual, masing-masing = 1 kamera mini di Gazebo.
+"""Node sensor garis: 12 sensor IR virtual, masing-masing = 1 kamera mini di Gazebo.
 
 Subscribe : <camera_prefix>/ir_<i>/image_raw   (i = 0..n_sensors-1), satu topik per sensor
 Publish   : /line_sensor/state (std_msgs/Int32)
             bit ke-i = 1 jika sensor ke-i melihat garis. Sensor 0 (LSB) = paling kiri.
-            Contoh 16 sensor, garis di tengah -> 0b0000000110000000 = 384.
+            Contoh 12 sensor, garis di tengah -> 0b000011000000 = 192.
 Tiap kamera menyimpan hasilnya di bit-nya sendiri; state digabung dan di-publish periodik, jadi
 node PID tidak peduli dari mana bit berasal (nanti bisa diganti sensor IR asli, topik sama)."""
 import numpy as np
@@ -20,7 +20,7 @@ class IrSensorNode(Node):
     def __init__(self):
         super().__init__('ir_sensor_node')
         d = self.declare_parameter
-        d('n_sensors', 16); d('camera_prefix', '/ir_sensors'); d('state_topic', '/line_sensor/state')
+        d('n_sensors', 12); d('camera_prefix', '/ir_sensors'); d('state_topic', '/line_sensor/state')
         d('publish_rate', 60.0); d('stale_timeout', 0.25)
         d('black_threshold', 85); d('on_ratio', 0.45); d('line_is_black', True); d('log_bits', False)
         self.n = int(self.get_parameter('n_sensors').value)

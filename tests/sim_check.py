@@ -26,8 +26,8 @@ TEX = os.path.join(ROOT, 'maps/models/track/meshes/track.png')
 tex = np.array(Image.open(TEX).convert('RGB')); TH, TW = tex.shape[:2]
 MW, MH = 3.3, 4.4
 # posisi sensor di base_footprint (x depan, y kiri) - SAMA dengan urdf/lf_robot.urdf.xacro
-SENSOR_X = [0.105, 0.1199, 0.1347, 0.1473, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.1473, 0.1347, 0.1199, 0.105]
-SENSOR_Y = [0.052, 0.048, 0.044, 0.036, 0.028, 0.020, 0.012, 0.004, -0.004, -0.012, -0.020, -0.028, -0.036, -0.044, -0.048, -0.052]
+SENSOR_X = [0.105, 0.1473, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.1473, 0.105]
+SENSOR_Y = [0.052, 0.036, 0.028, 0.020, 0.012, 0.004, -0.004, -0.012, -0.020, -0.028, -0.036, -0.052]
 IR_R, IR_W = 0.0025, 16
 MASK = circle_mask(IR_W, IR_W)
 _g = (np.arange(IR_W) - (IR_W - 1) / 2) / (IR_W / 2) * IR_R         # offset piksel gambar IR (m)

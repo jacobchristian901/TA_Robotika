@@ -20,8 +20,8 @@ DEFAULTS = {
     # percabangan / area hitam / garis putus-putus (lihat docstring pid.py)
     'line_width_max': 5.5, 'cross_margin': 3.5, 'corner_margin': 3.0, 'merge_gap': 1.5,
     'junction_confirm_time': 0.04, 'junction_clear_time': 0.15, 'junction_speed_scale': 0.6,
-    'block_enter_count': 9, 'block_exit_count': 5, 'mode_switch_time': 0.10, 'white_speed_scale': 0.8,
-    'island_black_min': 7, 'island_gap_max': 4.5, 'anchor_alpha': 0.25,
+    'block_enter_count': 7, 'block_exit_count': 4, 'mode_switch_time': 0.10, 'white_speed_scale': 0.8,
+    'island_black_min': 5, 'island_gap_max': 4.5, 'anchor_alpha': 0.25,
     'gap_grace_time': 0.25, 'gap_speed_scale': 0.6, 'gap_steer_keep': 0.3,
 }
 # parameter teks (tidak ada rentang angka)
@@ -31,20 +31,20 @@ STR_CHOICES = {'junction_policy': ('straight', 'left', 'right'), 'fork_prefer': 
 RANGES = {
     'kp': (0.0, 50.0), 'ki': (0.0, 50.0), 'kd': (0.0, 50.0), 'setpoint': (-8.0, 8.0),
     'base_speed': (0.0, 1.0), 'turn_slowdown': (0.0, 1.0),
-    'max_angular': (0.1, 6.0), 'integral_limit': (0.0, 50.0),
+    'max_angular': (-6.0, 6.0), 'integral_limit': (0.0, 50.0),
     'lost_speed': (0.0, 0.2), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
     'memory_decay': (0.0, 1.0), 'steer_memory_weight': (0.0, 5.0),
     'trend_weight': (0.0, 5.0), 'lost_sweep_angle': (0.1, 6.3),
     'line_width_max': (1.0, 16.0), 'cross_margin': (1.0, 16.0), 'corner_margin': (1.0, 16.0),
     'merge_gap': (0.5, 4.0), 'junction_confirm_time': (0.0, 1.0), 'junction_clear_time': (0.0, 2.0),
-    'junction_speed_scale': (0.05, 1.0), 'block_enter_count': (4, 16), 'block_exit_count': (0, 12),
-    'mode_switch_time': (0.0, 2.0), 'white_speed_scale': (0.05, 1.0), 'island_black_min': (3, 16),
+    'junction_speed_scale': (0.05, 1.0), 'block_enter_count': (3, 12), 'block_exit_count': (0, 9),
+    'mode_switch_time': (0.0, 2.0), 'white_speed_scale': (0.05, 1.0), 'island_black_min': (3, 12),
     'island_gap_max': (1.0, 12.0), 'anchor_alpha': (0.01, 1.0),
     'gap_grace_time': (0.0, 2.0), 'gap_speed_scale': (0.05, 1.0), 'gap_steer_keep': (0.0, 1.0),
 }
 STARTUP_ONLY = ('sensor_y', 'sensor_pitch', 'history_len')   # hanya dibaca saat start
-SENSOR_Y = [0.052, 0.048, 0.044, 0.036, 0.028, 0.020, 0.012, 0.004,
-            -0.004, -0.012, -0.020, -0.028, -0.036, -0.044, -0.048, -0.052]
+SENSOR_Y = [0.052, 0.036, 0.028, 0.020, 0.012, 0.004,
+            -0.004, -0.012, -0.020, -0.028, -0.036, -0.052]
 
 
 class LineFollowerNode(Node):

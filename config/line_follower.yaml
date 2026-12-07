@@ -5,7 +5,7 @@ ir_sensor_node:
   ros__parameters:
     use_sim_time: true
     # 16 sensor IR = 16 kamera mini (urdf/lf_robot.urdf.xacro). Tiap kamera -> 1 bit, bit ke-i = sensor ke-i.
-    n_sensors: 16
+    n_sensors: 12
     camera_prefix: /ir_sensors     # topik gambar: /ir_sensors/ir_<i>/image_raw
     state_topic: /line_sensor/state
     publish_rate: 60.0       # Hz, gabungan bit dikirim periodik (kamera 30 Hz)
@@ -20,20 +20,20 @@ line_follower_node:
     use_sim_time: true
     state_topic: /line_sensor/state
     cmd_topic: /cmd_vel
-    sensor_y: [0.052, 0.048, 0.044, 0.036, 0.028, 0.020, 0.012, 0.004, -0.004, -0.012, -0.020, -0.028, -0.036, -0.044, -0.048, -0.052]
+    sensor_y: [0.0312, 0.0216, 0.0168, 0.0120, 0.0072, 0.0024, -0.0024, -0.0072, -0.0120, -0.0168, -0.0216, -0.0312]
     sensor_pitch: 0.03      # m, 1 satuan error = 8 mm (jarak lateral antar sensor)
-    kp: 1.5
-    ki: 0.12
-    kd: 0.05  
+    kp: 1.9
+    ki: 0.25
+    kd: 0.08
     setpoint: 0.0            # 0.0 = garis tepat di tengah-tengah array (di antara sensor 6 dan 7)
     base_speed: 0.20         # m/s
     turn_slowdown: 0.1      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
     max_angular: 2.0         # rad/s
-    integral_limit: 5.0
-    lost_speed: 0.25          # m/s saat garis hilang
+    integral_limit: 7.5
+    lost_speed: 0.25         # m/s saat garis hilang
     lost_angular: -1.57       # rad/s, kecepatan putar saat garis hilang
-    # --- ingatan deteksi garis (menentukan arah putar saat garis hilang total) ---
-    history_len: 20            # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
+        # --- ingatan deteksi garis (menentukan arah putar saat garis hilang total) ---
+    history_len: 15           # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
     memory_decay: 0.80         # 0..1, frame lama dihitung makin kecil (0.85^umur)
     steer_memory_weight: 0.85  # bobot arah belokan terakhir
     trend_weight: 0.95         # bobot tren posisi garis (garis kabur ke sisi mana)
@@ -41,12 +41,12 @@ line_follower_node:
     sensor_timeout: 0.5        # s, berhenti jika tidak ada data sensor
     enabled: true
     # --- percabangan ---
-    junction_policy: left   # straight | left | right  (dipakai bila junction_sequence habis)
+    junction_policy: right   # straight | left | right  (dipakai bila junction_sequence habis)
     junction_sequence: " "       # keputusan per percabangan, urut, mis. "L,S,R" (L=kiri S=lurus R=kanan)
-    fork_prefer: left           # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
-    line_width_max: 3.0         # lebar garis normal maks (satuan pitch 8 mm); lebih lebar = persilangan/tikungan/blok
-    cross_margin: 3.0           # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
-    corner_margin: 2.5         # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
+    fork_prefer: right             # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
+    line_width_max: 2.25         # lebar garis normal maks (satuan pitch 8 mm); lebih lebar = persilangan/tikungan/blok
+    cross_margin: 2.25           # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
+    corner_margin: 2.10         # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
     merge_gap: 1.5              # kelompok terpisah <= ini dianggap satu (sensor mati sesaat)
     junction_confirm_time: 0.02 # s, percabangan harus bertahan segini lama sebelum dihitung
     junction_clear_time: 0.15   # s, garis tunggal sebersih ini = percabangan selesai

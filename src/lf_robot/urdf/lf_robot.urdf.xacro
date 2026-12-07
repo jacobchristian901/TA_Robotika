@@ -6,12 +6,12 @@
   <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
        inersia, posisi sensor IR, caster, dan roda ikut berubah. Setelah mengganti, sesuaikan juga
        sensor_y di config/line_follower.yaml (dikali skala yg sama) dan posisi spawn (lihat README). ===== -->
-  <xacro:property name="s"  value="0.6"/>
+  <xacro:property name="s"  value="0.8"/>
   <xacro:property name="s3" value="${s*s*s}"/>
   <xacro:property name="s5" value="${s*s*s*s*s}"/>
 
   <!-- ===== Parameter ===== -->
-  <xacro:property name="n_ir"         value="16"/>
+  <xacro:property name="n_ir"         value="12"/>
   <!-- Tiap sensor IR = kamera mini (ir_w x ir_w px) yang menghadap lantai. Jejak pandangnya (bintik) berdiameter
        2*ir_patch_r di lantai; FOV dihitung dari tinggi ir_z. ir_z = 4 mm dipilih karena dari hasil ray-cast mesh
        base_link, pada tinggi ini kamera tidak melihat badan robot (pada 8 mm sebagian sensor melihatnya).
@@ -156,22 +156,6 @@
     </xacro:if>
   </xacro:macro>
 
-  <xacro:ir_sensor idx="0" x="0.105" y="0.052"/>
-  <xacro:ir_sensor idx="1" x="0.1199" y="0.048"/>
-  <xacro:ir_sensor idx="2" x="0.1347" y="0.044"/>
-  <xacro:ir_sensor idx="3" x="0.1473" y="0.036"/>
-  <xacro:ir_sensor idx="4" x="0.152" y="0.028"/>
-  <xacro:ir_sensor idx="5" x="0.152" y="0.02"/>
-  <xacro:ir_sensor idx="6" x="0.152" y="0.012"/>
-  <xacro:ir_sensor idx="7" x="0.152" y="0.004"/>
-  <xacro:ir_sensor idx="8" x="0.152" y="-0.004"/>
-  <xacro:ir_sensor idx="9" x="0.152" y="-0.012"/>
-  <xacro:ir_sensor idx="10" x="0.152" y="-0.02"/>
-  <xacro:ir_sensor idx="11" x="0.152" y="-0.028"/>
-  <xacro:ir_sensor idx="12" x="0.1473" y="-0.036"/>
-  <xacro:ir_sensor idx="13" x="0.1347" y="-0.044"/>
-  <xacro:ir_sensor idx="14" x="0.1199" y="-0.048"/>
-  <xacro:ir_sensor idx="15" x="0.105" y="-0.052"/>
 
   <!-- ===== Warna (Gazebo tidak memakai <material> URDF, harus lewat tag gazebo) ===== -->
   <gazebo reference="base_link"><material>Gazebo/Green</material></gazebo>
@@ -202,4 +186,16 @@
       <robot_base_frame>base_footprint</robot_base_frame>
     </plugin>
   </gazebo>
+  <xacro:ir_sensor idx="0" x="0.105" y="0.052"/>
+  <xacro:ir_sensor idx="1" x="0.1473" y="0.036"/>
+  <xacro:ir_sensor idx="2" x="0.152" y="0.028"/>
+  <xacro:ir_sensor idx="3" x="0.152" y="0.02"/>
+  <xacro:ir_sensor idx="4" x="0.152" y="0.012"/>
+  <xacro:ir_sensor idx="5" x="0.152" y="0.004"/>
+  <xacro:ir_sensor idx="6" x="0.152" y="-0.004"/>
+  <xacro:ir_sensor idx="7" x="0.152" y="-0.012"/>
+  <xacro:ir_sensor idx="8" x="0.152" y="-0.02"/>
+  <xacro:ir_sensor idx="9" x="0.152" y="-0.028"/>
+  <xacro:ir_sensor idx="10" x="0.1473" y="-0.036"/>
+  <xacro:ir_sensor idx="11" x="0.105" y="-0.052"/>
 </robot>

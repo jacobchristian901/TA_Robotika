@@ -1,6 +1,6 @@
 """Controller PID + penanganan situasi khusus lintasan (tanpa ROS, bisa diuji offline).
 
-Situasi yang ditangani (semua dari 16 bit sensor, tanpa info lain):
+Situasi yang ditangani (semua dari 12 bit sensor, tanpa info lain):
   1. Garis biasa        : satu kelompok sensor aktif, lebar <= line_width_max -> PID pada posisi rata-ratanya.
   2. Percabangan        : >= 2 kelompok terpisah (Y/T) atau satu kelompok yang melebar ke KEDUA sisi posisi
                           garis terakhir (persilangan/garis melintang). Kandidat jalur dikumpulkan, lalu
@@ -8,7 +8,7 @@ Situasi yang ditangani (semua dari 16 bit sensor, tanpa info lain):
                           atau junction_policy (straight|left|right) bila urutan habis. Pilihan DIKUNCI
                           selama percabangan berlangsung supaya tidak berpindah-pindah cabang.
   3. Garis putus-putus  : garis hilang sebentar (<= gap_grace_time) -> lurus terus (bukan langsung berputar).
-  4. Area hitam         : banyak sensor hitam, termasuk sensor belakang-luar (0,1,14,15) -> mode 'white':
+  4. Area hitam         : banyak sensor hitam, termasuk sensor belakang-luar (0,11) -> mode 'white':
                           bit dibalik, yang dilacak adalah GARIS PUTIH di dalam area hitam.
                           Keluar area (hampir semua sensor putih) -> kembali ke mode 'black'.
   5. Garis hilang total : sapuan (ingatan arah + sapuan makin lebar) seperti sebelumnya.
@@ -25,7 +25,7 @@ class LineFollowerPID:
         self.weights = list(weights)
         self.n = len(self.weights)
         self.half = max(abs(w) for w in self.weights)
-        self.front = (self.n // 5, self.n - 1 - self.n // 5)       # 16 sensor -> idx 3..12
+        self.front = (1, self.n - 2)       # 12 sensor: idx 0 & 11 = ujung lengan U (belakang), idx 1..10 = baris depan
         self.history = deque(maxlen=int(history_len))   # (posisi garis, perintah angular) terbaru di kanan
         self.events = deque(maxlen=100)                 # pesan kejadian (ganti mode, percabangan) untuk di-log node
         self.reset()
@@ -100,8 +100,8 @@ class LineFollowerPID:
         cl = self._merge(find_clusters(bits, self.weights), p.get('merge_gap', 1.5))
         if not cl:
             return None, None
-        # Hidung berbentuk U: sensor belakang-luar (idx 0-2, 13-15) melihat garis miring sebagai 'gema' terpisah.
-        # Jalur sungguhan = kelompok yang menyentuh baris sensor depan (idx 3..12, hampir sejajar melintang).
+        # Hidung berbentuk U: sensor belakang-luar (idx 0 dan 11) melihat garis miring sebagai 'gema' terpisah.
+        # Jalur sungguhan = kelompok yang menyentuh baris sensor depan (idx 1..10, hampir sejajar melintang).
         lo, hi = self.front
         front = [c for c in cl if any(lo <= i <= hi for i in range(c['i0'], c['i1'] + 1))]
         if front:
@@ -120,7 +120,7 @@ class LineFollowerPID:
             if max(l_ext, r_ext) >= p.get('corner_margin', 3.0):
                 return 'wide', c['pos']                  # tikungan tajam: melebar jauh ke satu sisi -> ikuti titik tengahnya
             return 'wide', p.get('setpoint', 0.0)        # melebar sedikit (cabang menyatu): BEKUKAN setir (lurus), jangan tertarik cabang
-        if (self.mode == 'black' and len(cl) == 2 and sum(bits) >= p.get('island_black_min', 7)
+        if (self.mode == 'black' and len(cl) == 2 and sum(bits) >= p.get('island_black_min', 5)
                 and cl[1]['wmin'] - cl[0]['wmax'] - 1.0 <= p.get('island_gap_max', 4.5)):
             # hitam di kiri DAN kanan celah sempit = tepi area hitam dengan garis putih di tengahnya
             return 'island', (cl[0]['wmax'] + cl[1]['wmin']) / 2
@@ -128,11 +128,11 @@ class LineFollowerPID:
 
     def _update_mode(self, raw, dt, p):
         n_on = sum(raw)
-        rear = raw[0] + raw[1] + raw[-1] + raw[-2]
+        rear = raw[0] + raw[-1]
         if self.mode == 'black':
-            cond = self.armed and n_on >= p.get('block_enter_count', 9) and rear >= 3
+            cond = self.armed and n_on >= p.get('block_enter_count', 7) and rear >= 2
         else:
-            cond = n_on <= p.get('block_exit_count', 5)
+            cond = n_on <= p.get('block_exit_count', 4)
         self.t_switch = self.t_switch + dt if cond else 0.0
         if self.t_switch >= p.get('mode_switch_time', 0.10):
             self.mode = 'white' if self.mode == 'black' else 'black'
