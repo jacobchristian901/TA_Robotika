@@ -15,13 +15,14 @@ from lf_robot.line_sensing import weights_from_y
 DEFAULTS = {
     'kp': 0.5, 'ki': 0.0, 'kd': 0.0, 'setpoint': 0.0,
     'base_speed': 0.10, 'turn_slowdown': 0.5, 'max_angular': 2.0, 'integral_limit': 5.0,
-    'lost_speed': 0.02, 'lost_angular': 1.5, 'sensor_timeout': 0.5,
-    'memory_decay': 0.85, 'steer_memory_weight': 0.5, 'trend_weight': 0.5, 'lost_sweep_angle': 1.2,
+    'lost_speed': 0.02, 'lost_sweep_speed': 0.0, 'lost_angular': 1.5, 'sensor_timeout': 0.5,
+    'memory_decay': 0.85, 'steer_memory_weight': 0.5, 'trend_weight': 1.0, 'lost_sweep_angle': 1.2,
+    'trend_frames': 5.0, 'edge_weight': 1.5, 'edge_frac': 0.6, 'edge_frames': 8.0, 'last_weight': 1.0,
     # percabangan / area hitam / garis putus-putus (lihat docstring pid.py)
     'line_width_max': 4.5, 'cross_margin': 3.0, 'corner_margin': 2.5, 'merge_gap': 2.0,
     'junction_confirm_time': 0.04, 'junction_clear_time': 0.15, 'junction_speed_scale': 0.6,
-    'block_enter_count': 7, 'block_exit_count': 4, 'mode_switch_time': 0.20, 'white_speed_scale': 0.8,
-    'island_black_min': 6, 'island_gap_max': 4.0, 'anchor_alpha': 0.25, 'block_rear_min': 0,
+    'block_enter_count': 8, 'block_exit_count': 5, 'mode_switch_time': 0.20, 'white_speed_scale': 0.8,
+    'island_black_min': 7, 'island_gap_max': 4.0, 'anchor_alpha': 0.25, 'block_rear_min': 0,
     'gap_grace_time': 0.25, 'gap_speed_scale': 0.6, 'gap_steer_keep': 0.3,
 }
 # parameter teks (tidak ada rentang angka)
@@ -32,18 +33,20 @@ RANGES = {
     'kp': (0.0, 50.0), 'ki': (0.0, 50.0), 'kd': (0.0, 50.0), 'setpoint': (-8.0, 8.0),
     'base_speed': (0.0, 1.0), 'turn_slowdown': (0.0, 1.0),
     'max_angular': (-6.0, 6.0), 'integral_limit': (0.0, 50.0),
-    'lost_speed': (0.0, 0.5), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
+    'lost_speed': (0.0, 0.5), 'lost_sweep_speed': (0.0, 0.5), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
     'memory_decay': (0.0, 1.0), 'steer_memory_weight': (0.0, 5.0),
     'trend_weight': (0.0, 5.0), 'lost_sweep_angle': (0.1, 6.3),
+    'trend_frames': (2.0, 30.0), 'edge_weight': (0.0, 10.0), 'edge_frac': (0.1, 1.0), 'edge_frames': (1.0, 30.0),
+    'last_weight': (0.0, 10.0),
     'line_width_max': (1.0, 16.0), 'cross_margin': (1.0, 16.0), 'corner_margin': (1.0, 16.0),
     'merge_gap': (0.5, 4.0), 'junction_confirm_time': (0.0, 1.0), 'junction_clear_time': (0.0, 2.0),
-    'junction_speed_scale': (0.05, 1.0), 'block_enter_count': (3, 12), 'block_exit_count': (0, 9),
-    'mode_switch_time': (0.0, 2.0), 'white_speed_scale': (0.05, 1.0), 'island_black_min': (3, 12),
+    'junction_speed_scale': (0.05, 1.0), 'block_enter_count': (3, 14), 'block_exit_count': (0, 11),
+    'mode_switch_time': (0.0, 2.0), 'white_speed_scale': (0.05, 1.0), 'island_black_min': (3, 14),
     'island_gap_max': (1.0, 12.0), 'anchor_alpha': (0.01, 1.0), 'block_rear_min': (0, 2),
     'gap_grace_time': (0.0, 2.0), 'gap_speed_scale': (0.05, 1.0), 'gap_steer_keep': (0.0, 1.0),
 }
 STARTUP_ONLY = ('sensor_y', 'sensor_pitch', 'history_len', 'front_idx')   # hanya dibaca saat start
-SENSOR_Y = [round((5.5 - i) * 0.0086 * 0.8, 5) for i in range(12)]   # cadangan; nilai asli dari yaml
+SENSOR_Y = [0.0416, 0.0372, 0.0332, 0.0272, 0.02, 0.012, 0.004, -0.004, -0.012, -0.02, -0.0272, -0.0332, -0.0372, -0.0416]   # cadangan; nilai asli dari yaml
 
 
 class LineFollowerNode(Node):
@@ -53,7 +56,7 @@ class LineFollowerNode(Node):
         dyn = ParameterDescriptor(dynamic_typing=True)
         d = lambda k, v: self.declare_parameter(k, v, dyn)
         d('state_topic', '/line_sensor/state'); d('cmd_topic', '/cmd_vel')
-        d('sensor_y', SENSOR_Y); d('sensor_pitch', 0.00688); d('front_idx', [2, 9]); d('history_len', 15)
+        d('sensor_y', SENSOR_Y); d('sensor_pitch', 0.007); d('front_idx', [2, 11]); d('history_len', 15)
         d('enabled', True)
         for k, v in DEFAULTS.items():
             d(k, v)

@@ -28,10 +28,10 @@ MW, MH = 3.3, 4.4
 # posisi sensor di base_footprint (x depan, y kiri) - SAMA dengan urdf/lf_robot.urdf.xacro (skala S) dan
 # memakai kode patch yang sama dgn ir_sensor_node mode texture (FloorTexture.patch + image_to_bit)
 S = 0.8
-# huruf U: 6 sensor rapat di tengah papan depan + 3 menyebar tiap sisi (sudut & lengan)
-SENSOR_X = [v * S for v in [0.105, 0.126, 0.1473] + [0.152] * 6 + [0.1473, 0.126, 0.105]]
-SENSOR_Y = [v * S for v in [0.052, 0.0465, 0.036, 0.0215, 0.0129, 0.0043, -0.0043, -0.0129, -0.0215, -0.036, -0.0465, -0.052]]
-PITCH = 0.0086 * S
+# huruf U: 8 sensor rapat di tengah papan depan + 3 menyebar tiap sisi (sudut & lengan)
+SENSOR_X = [v * S for v in [0.105, 0.126, 0.1386, 0.1504, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.1504, 0.1386, 0.126, 0.105]]
+SENSOR_Y = [v * S for v in [0.052, 0.0465, 0.0415, 0.034, 0.025, 0.015, 0.005, -0.005, -0.015, -0.025, -0.034, -0.0415, -0.0465, -0.052]]
+PITCH = 0.007
 IR_R, IR_PX = 0.0025 * S, 8
 MASK = circle_mask(IR_PX, IR_PX)
 FLOOR = FloorTexture(tex, MW, MH)
@@ -43,7 +43,7 @@ def ir_image(sx, sy, x, y, th):
 p = dict(kp=a.kp, ki=a.ki, kd=a.kd, setpoint=0.0, base_speed=a.speed, turn_slowdown=0.1,
          max_angular=2.0, integral_limit=40.0, lost_speed=0.1, lost_angular=2.0, lost_sweep_angle=3.14,
          junction_sequence=a.seq, junction_policy=a.policy, block_rear_min=2, mode_switch_time=0.12)
-pid = LineFollowerPID(weights_from_y(SENSOR_Y, PITCH), front=(2, 9))
+pid = LineFollowerPID(weights_from_y(SENSOR_Y, PITCH), front=(2, 11))
 x, y, th = a.x, a.y, a.yaw
 dt = 1 / 60
 path, lost_frames, first_state, mode_trace = [], 0, None, []

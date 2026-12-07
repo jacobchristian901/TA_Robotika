@@ -103,8 +103,8 @@ class LineFollowerPID:
         cl = self._merge(find_clusters(bits, self.weights), p.get('merge_gap', 2.0))
         if not cl:
             return None, None
-        # Hidung berbentuk U: sensor belakang-luar (idx 0 dan 11) melihat garis miring sebagai 'gema' terpisah.
-        # Jalur sungguhan = kelompok yang menyentuh baris sensor depan (idx 1..10, hampir sejajar melintang).
+        # Hidung berbentuk U: sensor belakang-luar (idx 0 dan n-1) melihat garis miring sebagai 'gema' terpisah.
+        # Jalur sungguhan = kelompok yang menyentuh baris sensor depan (idx 1..n-2, hampir sejajar melintang).
         lo, hi = self.front
         front = [c for c in cl if any(lo <= i <= hi for i in range(c['i0'], c['i1'] + 1))]
         if front:
@@ -154,23 +154,39 @@ class LineFollowerPID:
     def decide_direction(self, p):
         """Putuskan arah mencari garis dari ingatan deteksi sebelumnya.
         Return +1 = garis kemungkinan di KANAN (belok kanan), -1 = di KIRI.
-        Skor = gabungan tiga petunjuk (semua dinormalisasi ke -1..+1, + = kanan):
-          1. posisi garis rata-rata beberapa frame terakhir (frame baru lebih berat: memory_decay)
-          2. arah belokan terakhir yang diperintahkan (steer_memory_weight)
-          3. tren posisi garis: bergerak ke luar array = garis kabur ke sisi itu (trend_weight)"""
+        Skor (+ = kanan), semua petunjuk dinormalisasi ke kira-kira -1..+1:
+          1. sisi KELUAR: sensor terluar (lengan U) yang terakhir menyala = garis keluar dari array lewat sisi itu (edge_weight)
+          2. posisi garis TERAKHIR terlihat (last_weight) dan rata-rata beberapa frame terakhir (memory_decay)
+          3. tren posisi: kemiringan garis lurus (regresi) pada trend_frames frame terakhir, bukan selisih ujung-ujung
+             yang ikut terbawa goyangan PID (trend_weight)
+          4. arah belokan yang terakhir diperintahkan (steer_memory_weight)"""
         if not self.history:
             return self.last_sign
+        hist = list(self.history)
         decay = p.get('memory_decay', 0.85)
         w, den, s_pos, s_ang = 1.0, 0.0, 0.0, 0.0
-        for pos, ang in reversed(self.history):          # terbaru dulu
+        for pos, ang, _ in reversed(hist):               # terbaru dulu
             s_pos += w * pos
             s_ang += w * ang
             den += w
             w *= decay
         pos_avg = s_pos / den / self.half
         ang_avg = s_ang / den / max(p.get('max_angular', 2.0), 1e-6)
-        trend = (self.history[-1][0] - self.history[0][0]) / self.half
-        score = (pos_avg
+        last = hist[-1][0] / self.half
+        k = max(2, min(len(hist), int(p.get('trend_frames', 5))))
+        ys = [h[0] for h in hist[-k:]]
+        xm, ym = (k - 1) / 2.0, sum(ys) / k
+        den_x = sum((i - xm) ** 2 for i in range(k))
+        slope = sum((i - xm) * (y - ym) for i, y in enumerate(ys)) / den_x if den_x else 0.0
+        trend = slope * k / self.half
+        edge = 0.0
+        for _, _, e in reversed(hist[-int(p.get('edge_frames', 8)):]):
+            if e:
+                edge = float(e)
+                break
+        score = (p.get('edge_weight', 1.5) * edge
+                 + p.get('last_weight', 1.0) * last
+                 + pos_avg
                  - p.get('steer_memory_weight', 0.5) * ang_avg      # angular negatif = belok kanan
                  + p.get('trend_weight', 0.5) * trend)
         if abs(score) < 1e-3:
@@ -179,7 +195,7 @@ class LineFollowerPID:
 
     def _lost_command(self, dt, p):
         """Garis hilang. Tahap 1 (garis putus-putus): lurus terus sampai gap_grace_time.
-        Tahap 2: putar di tempat ke arah hasil ingatan; belum ketemu -> sapu bolak-balik, sudut makin lebar."""
+        Tahap 2: putar di tempat (lost_sweep_speed, bawaan 0) ke arah hasil ingatan; belum ketemu -> sapu bolak-balik, sudut makin lebar."""
         if not self.lost:                                # frame pertama hilang
             self.lost = True
             self.lost_t = 0.0
@@ -197,7 +213,7 @@ class LineFollowerPID:
             t -= dur
             d = -d
             dur = 2.0 * T
-        return p['lost_speed'], -d * ang
+        return p.get('lost_sweep_speed', 0.0), -d * ang      # 0 = putar DI TEMPAT, berpusat di tengah sumbu roda
 
     # ------------------------------------------------------------------ langkah utama
     def step(self, state, dt, p):
@@ -254,7 +270,9 @@ class LineFollowerPID:
         u = p['kp'] * e + p['ki'] * self.integral + p['kd'] * deriv
         ang = self._clamp(-u, p['max_angular'])          # garis di kanan -> belok kanan (z negatif)
         self.last_ang = ang
-        self.history.append((pos, ang))
+        # sisi keluar: garis yang DILACAK menempel di tepi array (bukan sembarang sensor tepi menyala, itu bisa 'gema' cabang lain)
+        edge = (1 if pos > 0 else -1) if abs(pos) >= p.get('edge_frac', 0.6) * self.half else 0
+        self.history.append((pos, ang, edge))
         lin = p['base_speed'] * (1.0 - p['turn_slowdown'] * min(abs(e) / self.half, 1.0))
         if (self.in_junction and self.mode == 'black') or kind in ('wide', 'island'):
             lin *= p.get('junction_speed_scale', 0.6)

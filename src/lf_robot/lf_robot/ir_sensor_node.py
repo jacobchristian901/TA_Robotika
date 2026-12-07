@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Node sensor garis: 12 sensor IR virtual. Tiap sensor = satu patch gambar mini -> satu bit.
+"""Node sensor garis: 14 sensor IR virtual. Tiap sensor = satu patch gambar mini -> satu bit.
 
 Publish : /line_sensor/state (std_msgs/Int32). Bit ke-i = 1 jika sensor ke-i melihat garis;
-          sensor 0 (LSB) = paling kiri. Contoh 12 sensor, garis di tengah -> 0b000011000000 = 192.
+          sensor 0 (LSB) = paling kiri. Contoh 14 sensor, garis di tengah -> bit 6 dan 7 = 0b00000011000000 = 192.
 
 Dua cara mendapatkan patch gambar tiap sensor (parameter 'mode'):
   camera  : tiap sensor = kamera mini di Gazebo (/ir_sensors/ir_<i>/image_raw). Realistis, tetapi tiap kamera
-            harus di-render; 12 kamera tanpa GPU (Docker) bisa menurunkan real-time factor Gazebo drastis, sehingga
+            harus di-render; 14 kamera tanpa GPU (Docker) bisa menurunkan real-time factor Gazebo drastis, sehingga
             topik sensor ikut melambat (jam simulasi lebih lambat dari jam dinding).
   texture : tanpa render. Pose asli robot dari Gazebo (/ir_sensors/ground_truth, plugin p3d) + posisi tiap sensor
             dari TF URDF -> posisi dunia tiap sensor -> patch diambil langsung dari gambar track.png. Patch lalu
@@ -27,7 +27,7 @@ class IrSensorNode(Node):
     def __init__(self):
         super().__init__('ir_sensor_node')
         d = self.declare_parameter
-        d('mode', 'camera'); d('n_sensors', 12); d('camera_prefix', '/ir_sensors'); d('state_topic', '/line_sensor/state')
+        d('mode', 'camera'); d('n_sensors', 14); d('camera_prefix', '/ir_sensors'); d('state_topic', '/line_sensor/state')
         d('publish_rate', 60.0); d('stale_timeout', 0.25)
         d('black_threshold', 85); d('on_ratio', 0.45); d('line_is_black', True); d('log_bits', False)
         # --- khusus mode texture ---

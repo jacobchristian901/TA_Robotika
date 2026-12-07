@@ -95,7 +95,7 @@ def generate_launch_description():
         d('follow', default_value='true', description='false = robot hanya spawn'),
         d('camera', default_value='true', description='false = ir_sensor_node tidak dijalankan (isolasi masalah)'),
         d('ir_mode', default_value='texture',
-          description='texture = sensor dari texture lantai tanpa render (ringan); camera = 12 kamera Gazebo (berat)'),
+          description='texture = sensor dari texture lantai tanpa render (ringan); camera = 14 kamera Gazebo (berat)'),
         d('ir_rate', default_value='30', description='Hz tiap kamera IR (hanya ir_mode:=camera)'),
         d('gui', default_value='true'),
         d('verbose', default_value='false'),
