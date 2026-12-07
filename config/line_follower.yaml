@@ -21,37 +21,37 @@ line_follower_node:
     state_topic: /line_sensor/state
     cmd_topic: /cmd_vel
     sensor_y: [0.052, 0.048, 0.044, 0.036, 0.028, 0.020, 0.012, 0.004, -0.004, -0.012, -0.020, -0.028, -0.036, -0.044, -0.048, -0.052]
-    sensor_pitch: 0.05      # m, 1 satuan error = 8 mm (jarak lateral antar sensor)
-    kp: 1.0
+    sensor_pitch: 0.03      # m, 1 satuan error = 8 mm (jarak lateral antar sensor)
+    kp: 1.5
     ki: 0.12
-    kd: 0.05
+    kd: 0.05  
     setpoint: 0.0            # 0.0 = garis tepat di tengah-tengah array (di antara sensor 6 dan 7)
-    base_speed: 0.25         # m/s
+    base_speed: 0.20         # m/s
     turn_slowdown: 0.1      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
     max_angular: 2.0         # rad/s
     integral_limit: 5.0
-    lost_speed: 0.25         # m/s saat garis hilang
+    lost_speed: 0.25          # m/s saat garis hilang
     lost_angular: -1.57       # rad/s, kecepatan putar saat garis hilang
     # --- ingatan deteksi garis (menentukan arah putar saat garis hilang total) ---
-    history_len: 20          # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
-    memory_decay: 0.80       # 0..1, frame lama dihitung makin kecil (0.85^umur)
-    steer_memory_weight: 0.65 # bobot arah belokan terakhir
-    trend_weight: 0.85        # bobot tren posisi garis (garis kabur ke sisi mana)
-    lost_sweep_angle: 3.14    # rad, sapuan pertama; tidak ketemu -> balik arah dengan sudut 2x lebih lebar
-    sensor_timeout: 0.5      # s, berhenti jika tidak ada data sensor
+    history_len: 20            # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
+    memory_decay: 0.80         # 0..1, frame lama dihitung makin kecil (0.85^umur)
+    steer_memory_weight: 0.85  # bobot arah belokan terakhir
+    trend_weight: 0.95         # bobot tren posisi garis (garis kabur ke sisi mana)
+    lost_sweep_angle: 3.14     # rad, sapuan pertama; tidak ketemu -> balik arah dengan sudut 2x lebih lebar
+    sensor_timeout: 0.5        # s, berhenti jika tidak ada data sensor
     enabled: true
     # --- percabangan ---
     junction_policy: left   # straight | left | right  (dipakai bila junction_sequence habis)
     junction_sequence: " "       # keputusan per percabangan, urut, mis. "L,S,R" (L=kiri S=lurus R=kanan)
     fork_prefer: left           # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
-    line_width_max: 5.5         # lebar garis normal maks (satuan pitch 8 mm); lebih lebar = persilangan/tikungan/blok
-    cross_margin: 3.5           # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
-    corner_margin: 3.0          # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
+    line_width_max: 3.0         # lebar garis normal maks (satuan pitch 8 mm); lebih lebar = persilangan/tikungan/blok
+    cross_margin: 3.0           # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
+    corner_margin: 2.5         # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
     merge_gap: 1.5              # kelompok terpisah <= ini dianggap satu (sensor mati sesaat)
-    junction_confirm_time: 0.04 # s, percabangan harus bertahan segini lama sebelum dihitung
+    junction_confirm_time: 0.02 # s, percabangan harus bertahan segini lama sebelum dihitung
     junction_clear_time: 0.15   # s, garis tunggal sebersih ini = percabangan selesai
     junction_speed_scale: 0.6   # pelan saat percabangan / garis melebar
-    anchor_alpha: 0.25          # penghalusan posisi garis sebelum percabangan (patokan 'lurus')
+    anchor_alpha: 0.30          # penghalusan posisi garis sebelum percabangan (patokan 'lurus')
     # --- area hitam (garis putih di dalam blok hitam) ---
     block_enter_count: 9        # sensor hitam >= ini DAN sensor belakang-luar (0,1,14,15) >= 3 hitam -> mode putih
     block_exit_count: 5         # di mode putih, sensor hitam <= ini -> keluar blok

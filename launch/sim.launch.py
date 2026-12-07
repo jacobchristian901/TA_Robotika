@@ -80,7 +80,7 @@ def _setup(context):
 def generate_launch_description():
     d = DeclareLaunchArgument
     return LaunchDescription([
-        d('x', default_value='1.378'), d('y', default_value='1.508'),
+        d('x', default_value='1.317'), d('y', default_value='1.508'),
         d('yaw', default_value='3.14159'),
         d('kp', default_value=''), d('ki', default_value=''), d('kd', default_value=''),
         d('base_speed', default_value=''),

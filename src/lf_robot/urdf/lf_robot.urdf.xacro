@@ -3,6 +3,13 @@
      (3) 16 sensor IR, masing-masing = kamera mini menghadap lantai, (4) plugin diff drive. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="LF_TARobo">
 
+  <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
+       inersia, posisi sensor IR, caster, dan roda ikut berubah. Setelah mengganti, sesuaikan juga
+       sensor_y di config/line_follower.yaml (dikali skala yg sama) dan posisi spawn (lihat README). ===== -->
+  <xacro:property name="s"  value="0.6"/>
+  <xacro:property name="s3" value="${s*s*s}"/>
+  <xacro:property name="s5" value="${s*s*s*s*s}"/>
+
   <!-- ===== Parameter ===== -->
   <xacro:property name="n_ir"         value="16"/>
   <!-- Tiap sensor IR = kamera mini (ir_w x ir_w px) yang menghadap lantai. Jejak pandangnya (bintik) berdiameter
@@ -10,73 +17,73 @@
        base_link, pada tinggi ini kamera tidak melihat badan robot (pada 8 mm sebagian sensor melihatnya).
        Samakan dgn config/line_follower.yaml: jumlah sensor, black_threshold, on_ratio. -->
   <xacro:arg name="ir_cameras" default="true"/>
-  <xacro:property name="ir_z"        value="0.004"/>    <!-- tinggi kamera IR dari lantai (m) -->
-  <xacro:property name="ir_patch_r"  value="0.0025"/>   <!-- radius bintik yang dilihat tiap sensor di lantai (m) -->
+  <xacro:property name="ir_z"        value="${0.004*s}"/>    <!-- tinggi kamera IR dari lantai (m) -->
+  <xacro:property name="ir_patch_r"  value="${0.0025*s}"/>   <!-- radius bintik yang dilihat tiap sensor di lantai (m) -->
   <xacro:property name="ir_w"        value="16"/>       <!-- resolusi kamera IR (px, persegi) -->
   <xacro:property name="ir_rate"     value="30"/>       <!-- Hz -->
-  <xacro:property name="wheel_r"      value="0.0105"/>
-  <xacro:property name="wheel_sep"    value="0.150"/>   <!-- jarak pusat roda kiri-kanan, diukur dari STL -->
+  <xacro:property name="wheel_r"      value="${0.0105*s}"/>
+  <xacro:property name="wheel_sep"    value="${0.150*s}"/>   <!-- jarak pusat roda kiri-kanan, diukur dari STL -->
 
   <!-- ===== Frame: depan robot = +X ===== -->
   <link name="base_footprint"/>
   <joint name="footprint_joint" type="fixed">
     <parent link="base_footprint"/><child link="base_link"/>
     <!-- URDF asli: depan robot (papan sensor) ada di -X base_link. Diputar 180 derajat. -->
-    <origin xyz="0.01827 -0.01885 0.0024" rpy="0 0 3.14159265"/>
+    <origin xyz="${0.01827*s} ${-0.01885*s} ${0.0024*s}" rpy="0 0 3.14159265"/>
   </joint>
 
   <!-- ===== Link & joint asli ===== -->
   <link name="base_link">
     <inertial>
-      <origin xyz="-0.0037013880198306743 -0.01880652626464003 0.007252394312589691" rpy="0 0 0"/>
-      <mass value="0.048120186428368385"/>
-      <inertia ixx="0.000032856074537995634" iyy="0.00017355847102967865" izz="0.00020373128373625708"
-               ixy="-0.0000010280559434671585" iyz="-0.00000006154516742885385" ixz="-0.000005835779646636677"/>
+      <origin xyz="${-0.0037013880198306743*s} ${-0.01880652626464003*s} ${0.007252394312589691*s}" rpy="0 0 0"/>
+      <mass value="${0.048120186428368385*s3}"/>
+      <inertia ixx="${0.000032856074537995634*s5}" iyy="${0.00017355847102967865*s5}" izz="${0.00020373128373625708*s5}"
+               ixy="${-0.0000010280559434671585*s5}" iyz="${-0.00000006154516742885385*s5}" ixz="${-0.000005835779646636677*s5}"/>
     </inertial>
     <visual>
-      <origin xyz="-0.006880394260751726 -0.022032458858840028 -0.0022732480237266715" rpy="0 0 0"/>
-      <geometry><mesh filename="package://lf_robot/meshes/base_link.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="${-0.006880394260751726*s} ${-0.022032458858840028*s} ${-0.0022732480237266715*s}" rpy="0 0 0"/>
+      <geometry><mesh filename="package://lf_robot/meshes/base_link.stl" scale="${0.001*s} ${0.001*s} ${0.001*s}"/></geometry>
     </visual>
     <!-- Collision disederhanakan (box): mesh asli terlalu dekat ke lantai (0.6 mm) dan berat untuk fisika -->
     <collision>
-      <origin xyz="-0.0436 -0.0189 0.01780" rpy="0 0 0"/>
-      <geometry><box size="0.205 0.120 0.0236"/></geometry>
+      <origin xyz="${-0.0436*s} ${-0.0189*s} ${0.01780*s}" rpy="0 0 0"/>
+      <geometry><box size="${0.205*s} ${0.120*s} ${0.0236*s}"/></geometry>
     </collision>
   </link>
 
   <link name="right_wheel_1">
     <inertial>
-      <origin xyz="0 0 0.017925390325592813" rpy="0 0 0"/>
-      <mass value="0.010646400600054166"/>
-      <inertia ixx="0.0000011350577518335443" iyy="0.0000011350565629315661" izz="0.0000005898757051530228"
+      <origin xyz="0 0 ${0.017925390325592813*s}" rpy="0 0 0"/>
+      <mass value="${0.010646400600054166*s3}"/>
+      <inertia ixx="${0.0000011350577518335443*s5}" iyy="${0.0000011350565629315661*s5}" izz="${0.0000005898757051530228*s5}"
                ixy="0" iyz="0" ixz="0"/>
     </inertial>
     <visual>
-      <origin xyz="0.025153079860675342 -0.010399998023726749 -0.061285891076109315"
+      <origin xyz="${0.025153079860675342*s} ${-0.010399998023726749*s} ${-0.061285891076109315*s}"
               rpy="1.5707963267948963 -0.0006749944280755779 3.141592653589793"/>
-      <geometry><mesh filename="package://lf_robot/meshes/right_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <geometry><mesh filename="package://lf_robot/meshes/right_wheel_1.stl" scale="${0.001*s} ${0.001*s} ${0.001*s}"/></geometry>
     </visual>
     <collision>
-      <origin xyz="0 0 0.0167" rpy="0 0 0"/>
-      <geometry><cylinder radius="${wheel_r}" length="0.0333"/></geometry>
+      <origin xyz="0 0 ${0.0167*s}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${wheel_r}" length="${0.0333*s}"/></geometry>
     </collision>
   </link>
 
   <link name="left_wheel_1">
     <inertial>
-      <origin xyz="0 0 0.017925390394210455" rpy="0 0 0"/>
-      <mass value="0.010646400600054154"/>
-      <inertia ixx="0.000001135057751832845" iyy="0.0000011350565629306039" izz="0.0000005898757051531454"
+      <origin xyz="0 0 ${0.017925390394210455*s}" rpy="0 0 0"/>
+      <mass value="${0.010646400600054154*s3}"/>
+      <inertia ixx="${0.000001135057751832845*s5}" iyy="${0.0000011350565629306039*s5}" izz="${0.0000005898757051531454*s5}"
                ixy="0" iyz="0" ixz="0"/>
     </inertial>
     <visual>
-      <origin xyz="0.025153082083648335 0.010399998023726677 -0.05485911551792192"
+      <origin xyz="${0.025153082083648335*s} ${0.010399998023726677*s} ${-0.05485911551792192*s}"
               rpy="-1.5707963267948963 0.0006749944280749099 -3.141592653589793"/>
-      <geometry><mesh filename="package://lf_robot/meshes/left_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <geometry><mesh filename="package://lf_robot/meshes/left_wheel_1.stl" scale="${0.001*s} ${0.001*s} ${0.001*s}"/></geometry>
     </visual>
     <collision>
-      <origin xyz="0 0 0.0167" rpy="0 0 0"/>
-      <geometry><cylinder radius="${wheel_r}" length="0.0333"/></geometry>
+      <origin xyz="0 0 ${0.0167*s}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${wheel_r}" length="${0.0333*s}"/></geometry>
     </collision>
   </link>
 
@@ -84,12 +91,12 @@
        Diff-drive butuh keduanya searah, jadi sumbu roda kanan dibalik. Hasil: kedua roda
        berputar positif = maju (+X base_footprint). -->
   <joint name="right_wheel_joint" type="continuous">
-    <origin xyz="0.01831425 0.03953644 0.00812675" rpy="1.5707963267948966 0 3.1409176591617176"/>
+    <origin xyz="${0.01831425*s} ${0.03953644*s} ${0.00812675*s}" rpy="1.5707963267948966 0 3.1409176591617176"/>
     <parent link="base_link"/><child link="right_wheel_1"/>
     <axis xyz="0 0 -1"/>
   </joint>
   <joint name="left_wheel_joint" type="continuous">
-    <origin xyz="0.01823545 -0.07720854 0.00812675" rpy="-1.5707963267948966 0 3.140917659161718"/>
+    <origin xyz="${0.01823545*s} ${-0.07720854*s} ${0.00812675*s}" rpy="-1.5707963267948966 0 3.140917659161718"/>
     <parent link="base_link"/><child link="left_wheel_1"/>
     <axis xyz="0 0 1"/>
   </joint>
@@ -97,11 +104,11 @@
   <!-- ===== Caster (bola licin) depan & belakang supaya robot tidak terguling ===== -->
   <xacro:macro name="caster" params="name x">
     <link name="${name}">
-      <inertial><mass value="0.002"/><inertia ixx="1e-8" iyy="1e-8" izz="1e-8" ixy="0" ixz="0" iyz="0"/></inertial>
-      <collision><geometry><sphere radius="0.004"/></geometry></collision>
+      <inertial><mass value="${0.002*s3}"/><inertia ixx="${1e-8*s5}" iyy="${1e-8*s5}" izz="${1e-8*s5}" ixy="0" ixz="0" iyz="0"/></inertial>
+      <collision><geometry><sphere radius="${0.004*s}"/></geometry></collision>
     </link>
     <joint name="${name}_joint" type="fixed">
-      <parent link="base_footprint"/><child link="${name}"/><origin xyz="${x} 0 0.004"/>
+      <parent link="base_footprint"/><child link="${name}"/><origin xyz="${x*s} 0 ${0.004*s}"/>
     </joint>
     <gazebo reference="${name}"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
   </xacro:macro>
@@ -116,15 +123,15 @@
     <link name="ir_${idx}">
       <visual>
         <!-- frame link berputar pitch 90 deg: sumbu -X link = ke ATAS (menjauhi lantai) -->
-        <origin xyz="-0.0035 0 0" rpy="0 0 0"/>
-        <geometry><box size="0.002 0.004 0.004"/></geometry>
+        <origin xyz="${-0.0035*s} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${0.002*s} ${0.004*s} ${0.004*s}"/></geometry>
       </visual>
-      <inertial><mass value="0.001"/><inertia ixx="1e-7" iyy="1e-7" izz="1e-7" ixy="0" ixz="0" iyz="0"/></inertial>
+      <inertial><mass value="${0.001*s3}"/><inertia ixx="${1e-7*s5}" iyy="${1e-7*s5}" izz="${1e-7*s5}" ixy="0" ixz="0" iyz="0"/></inertial>
     </link>
     <joint name="ir_${idx}_joint" type="fixed">
       <parent link="base_footprint"/><child link="ir_${idx}"/>
       <!-- pitch +90 deg: sumbu optik (+X link) menghadap ke bawah -->
-      <origin xyz="${x} ${y} ${ir_z}" rpy="0 1.5707963 0"/>
+      <origin xyz="${x*s} ${y*s} ${ir_z}" rpy="0 1.5707963 0"/>
     </joint>
     <gazebo reference="ir_${idx}"><material>Gazebo/Red</material></gazebo>
     <gazebo reference="ir_${idx}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
@@ -137,7 +144,7 @@
           <camera>
             <horizontal_fov>${2*atan2(ir_patch_r, ir_z)}</horizontal_fov>
             <image><width>${ir_w}</width><height>${ir_w}</height><format>R8G8B8</format></image>
-            <clip><near>0.001</near><far>0.05</far></clip>
+            <clip><near>${0.001*s}</near><far>${0.05*s}</far></clip>
           </camera>
           <plugin name="ir_cam_plugin_${idx}" filename="libgazebo_ros_camera.so">
             <ros><namespace>/ir_sensors</namespace></ros>
@@ -173,8 +180,8 @@
   <!-- Tampilkan link kamera/IR/tiang di tree Gazebo (tanpa ini fixed joint di-lump jadi satu link) -->
 
   <!-- ===== Gesekan roda ===== -->
-  <gazebo reference="right_wheel_1"><mu1>1.0</mu1><mu2>1.0</mu2><kp>500000.0</kp><kd>10.0</kd><minDepth>0.0005</minDepth></gazebo>
-  <gazebo reference="left_wheel_1"><mu1>1.0</mu1><mu2>1.0</mu2><kp>500000.0</kp><kd>10.0</kd><minDepth>0.0005</minDepth></gazebo>
+  <gazebo reference="right_wheel_1"><mu1>1.0</mu1><mu2>1.0</mu2><kp>500000.0</kp><kd>10.0</kd><minDepth>${0.0005*s}</minDepth></gazebo>
+  <gazebo reference="left_wheel_1"><mu1>1.0</mu1><mu2>1.0</mu2><kp>500000.0</kp><kd>10.0</kd><minDepth>${0.0005*s}</minDepth></gazebo>
 
   <!-- ===== Diff drive: /cmd_vel (Twist) -> roda ===== -->
   <gazebo>
