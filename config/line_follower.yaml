@@ -14,7 +14,7 @@ ir_sensor_node:
     line_is_black: true
     log_bits: false
     # --- mode texture ---
-    sample_rate: 100.0       # Hz, laju sensor (sim time). Tidak bergantung pada render
+    sample_rate: 60.0       # Hz, laju sensor (sim time). Tidak bergantung pada render
     ground_truth_topic: /ir_sensors/ground_truth
     gt_body_frame: base_footprint   # frame body milik pose ground truth; posisi sensor diambil dari TF frame ini -> ir_<i>
     patch_radius: 0.002      # m, radius bintik tiap sensor di lantai (= 0.0025 x skala robot 0.8)
@@ -35,31 +35,31 @@ line_follower_node:
     sensor_y: [0.0416, 0.0372, 0.0288, 0.0172, 0.01032, 0.00344, -0.00344, -0.01032, -0.0172, -0.0288, -0.0372, -0.0416] # m, posisi lateral tiap sensor (kiri +) = URDF x skala 0.8. U: 6 rapat di tengah + 3 menyebar tiap sisi
     front_idx: [2, 9]       # sensor yang sejajar melintang (6 tengah + 2 sudut); sensor lengan (0,1,10,11) = penyaring 'gema' garis miring
     sensor_pitch: 0.00688   # m, jarak antar sensor = 1 satuan error (lebar array = +-5.5 satuan)
-    kp: 0.36   # NB: satuan error berubah (dulu +-1, kini +-5.5): gain lama dibagi ~5.3
-    ki: 0.047
-    kd: 0.015
+    kp: 1.5   # NB: satuan error berubah (dulu +-1, kini +-5.5): gain lama dibagi ~5.3
+    ki: 0.15
+    kd: 0.025
     setpoint: 0.0            # 0.0 = garis tepat di tengah-tengah array (di antara sensor 6 dan 7)
     base_speed: 0.20         # m/s
     turn_slowdown: 0.1      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
     max_angular: 2.0         # rad/s
     integral_limit: 40.0
-    lost_speed: 0.25         # m/s saat garis hilang
-    lost_angular: 1.57   # rad/s (HARUS positif; nilai negatif membuat sapuan hampir tidak berputar)
+    lost_speed: 0.10         # m/s saat garis hilang
+    lost_angular: 3.14   # rad/s (HARUS positif; nilai negatif membuat sapuan hampir tidak berputar)
         # --- ingatan deteksi garis (menentukan arah putar saat garis hilang total) ---
     history_len: 15           # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
-    memory_decay: 0.80         # 0..1, frame lama dihitung makin kecil (0.85^umur)
-    steer_memory_weight: 0.85  # bobot arah belokan terakhir
-    trend_weight: 0.95         # bobot tren posisi garis (garis kabur ke sisi mana)
+    memory_decay: 0.95         # 0..1, frame lama dihitung makin kecil (0.85^umur)
+    steer_memory_weight: 0.70  # bobot arah belokan terakhir
+    trend_weight: 3.0        # bobot tren posisi garis (garis kabur ke sisi mana)
     lost_sweep_angle: 3.14     # rad, sapuan pertama; tidak ketemu -> balik arah dengan sudut 2x lebih lebar
     sensor_timeout: 0.5        # s, berhenti jika tidak ada data sensor
     enabled: true
     # --- percabangan ---
-    junction_policy: right   # straight | left | right  (dipakai bila junction_sequence habis)
+    junction_policy: left  # straight | left | right  (dipakai bila junction_sequence habis)
     junction_sequence: " "       # keputusan per percabangan, urut, mis. "L,S,R" (L=kiri S=lurus R=kanan)
-    fork_prefer: right             # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
-    line_width_max: 4.5   # lebar garis normal maks (satuan = jarak antar sensor 6.9 mm); lebih lebar = persilangan/tikungan/blok
-    cross_margin: 3.0  # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
-    corner_margin: 2.5  # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
+    fork_prefer: right         # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
+    line_width_max: 2.25   # lebar garis normal maks (satuan = jarak antar sensor 6.9 mm); lebih lebar = persilangan/tikungan/blok
+    cross_margin: 2.5  # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
+    corner_margin: 2.25  # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
     merge_gap: 2.0   # kelompok terpisah <= ini dianggap satu (1 sensor mati sesaat = jarak 2.0)
     junction_confirm_time: 0.02 # s, percabangan harus bertahan segini lama sebelum dihitung
     junction_clear_time: 0.15   # s, garis tunggal sebersih ini = percabangan selesai
@@ -67,6 +67,7 @@ line_follower_node:
     anchor_alpha: 0.30          # penghalusan posisi garis sebelum percabangan (patokan 'lurus')
     # --- area hitam (garis putih di dalam blok hitam) ---
     block_enter_count: 7   # sensor hitam >= ini bertahan mode_switch_time -> mode putih
+    block_rear_min: 2           # min. sensor ujung lengan U (idx 0 dan n-1) yg hitam saat masuk area hitam; 0 = tak dipakai
     block_exit_count: 4  # di mode putih, sensor hitam <= ini -> keluar blok
     mode_switch_time: 0.12 # s; garis melintang (lewat <0.15 s) tidak dihitung sbg area hitam
     white_speed_scale: 0.8
@@ -76,4 +77,3 @@ line_follower_node:
     gap_grace_time: 0.25        # s, garis hilang <= ini = putus-putus -> lurus terus, belum mulai menyapu
     gap_speed_scale: 0.6
     gap_steer_keep: 0.3         # sisa belokan terakhir yang dipertahankan saat melewati celah
-    block_rear_min: 2# hanya utk array berbentuk U: min. sensor ujung (idx 0 & n-1) hitam saat masuk area hitam

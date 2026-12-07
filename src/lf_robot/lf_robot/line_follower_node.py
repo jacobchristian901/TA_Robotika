@@ -32,7 +32,7 @@ RANGES = {
     'kp': (0.0, 50.0), 'ki': (0.0, 50.0), 'kd': (0.0, 50.0), 'setpoint': (-8.0, 8.0),
     'base_speed': (0.0, 1.0), 'turn_slowdown': (0.0, 1.0),
     'max_angular': (-6.0, 6.0), 'integral_limit': (0.0, 50.0),
-    'lost_speed': (0.0, 0.2), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
+    'lost_speed': (0.0, 0.5), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
     'memory_decay': (0.0, 1.0), 'steer_memory_weight': (0.0, 5.0),
     'trend_weight': (0.0, 5.0), 'lost_sweep_angle': (0.1, 6.3),
     'line_width_max': (1.0, 16.0), 'cross_margin': (1.0, 16.0), 'corner_margin': (1.0, 16.0),
