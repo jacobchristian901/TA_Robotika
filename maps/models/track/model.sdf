@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="track">
+    <static>true</static>
+    <link name="link">
+      <!-- Map Track 2 (separuh kiri arena 4.4 x 6.6 m) = 3.3 x 4.4 m, pusat map = (0,0).
+           Gambar: atas = +Y, kanan = +X. Ukuran dibuat di meshes/track.dae. -->
+      <visual name="map">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://track/meshes/track.dae</uri></mesh></geometry>
+      </visual>
+    </link>
+  </model>
+</sdf>

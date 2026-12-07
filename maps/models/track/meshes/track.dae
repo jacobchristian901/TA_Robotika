@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
+  <library_images>
+    <image id="track_png" name="track_png"><init_from>track.png</init_from></image>
+  </library_images>
+  <library_effects>
+    <effect id="track_fx">
+      <profile_COMMON>
+        <newparam sid="track_surface"><surface type="2D"><init_from>track_png</init_from></surface></newparam>
+        <newparam sid="track_sampler"><sampler2D><source>track_surface</source></sampler2D></newparam>
+        <technique sid="common">
+          <phong>
+            <emission><color>0 0 0 1</color></emission>
+            <ambient><color>1 1 1 1</color></ambient>
+            <diffuse><texture texture="track_sampler" texcoord="UVMap"/></diffuse>
+            <specular><color>0 0 0 1</color></specular>
+            <shininess><float>1</float></shininess>
+          </phong>
+        </technique>
+      </profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_materials>
+    <material id="track_mat" name="track_mat"><instance_effect url="#track_fx"/></material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="track_geo" name="track">
+      <mesh>
+        <source id="pos"><float_array id="pos_a" count="12">-1.65 -2.2 0.001 1.65 -2.2 0.001 1.65 2.2 0.001 -1.65 2.2 0.001</float_array>
+          <technique_common><accessor source="#pos_a" count="4" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+        <source id="nrm"><float_array id="nrm_a" count="3">0 0 1</float_array>
+          <technique_common><accessor source="#nrm_a" count="1" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+        <source id="uv"><float_array id="uv_a" count="8">0 0 1 0 1 1 0 1</float_array>
+          <technique_common><accessor source="#uv_a" count="4" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>
+        <vertices id="vtx"><input semantic="POSITION" source="#pos"/></vertices>
+        <triangles material="track_mat" count="2">
+          <input semantic="VERTEX" source="#vtx" offset="0"/>
+          <input semantic="NORMAL" source="#nrm" offset="1"/>
+          <input semantic="TEXCOORD" source="#uv" offset="2" set="0"/>
+          <p>0 0 0  1 0 1  2 0 2   0 0 0  2 0 2  3 0 3</p>
+        </triangles>
+      </mesh>
+    </geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+      <node id="track" name="track" type="NODE">
+        <instance_geometry url="#track_geo">
+          <bind_material><technique_common>
+            <instance_material symbol="track_mat" target="#track_mat"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>
+          </technique_common></bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene><instance_visual_scene url="#Scene"/></scene>
+</COLLADA>

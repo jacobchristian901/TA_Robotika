@@ -1,0 +1,24 @@
+services:
+  lf:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: lf-robot:humble
+    container_name: lf_robot
+    network_mode: host
+    stdin_open: true
+    tty: true
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+    volumes:
+      - ..:/ws                      # seluruh repo = workspace colcon
+      - lf_build:/ws/build
+      - lf_install:/ws/install
+      - lf_log:/ws/log
+      - /tmp/.X11-unix:/tmp/.X11-unix
+
+volumes:
+  lf_build:
+  lf_install:
+  lf_log:
