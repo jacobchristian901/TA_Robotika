@@ -35,27 +35,27 @@ line_follower_node:
     sensor_y: [0.0416, 0.0372, 0.0332, 0.0272, 0.02, 0.012, 0.004, -0.004, -0.012, -0.02, -0.0272, -0.0332, -0.0372, -0.0416] # m, posisi lateral tiap sensor (kiri +) = URDF x skala 0.8. U: 8 di papan depan (jarak 10 mm x skala) + 3 sudut/lengan tiap sisi
     front_idx: [2, 11]      # sensor yang sejajar melintang (8 tengah + 2 sudut); sensor lengan (0,1,12,13) = penyaring 'gema' garis miring
     sensor_pitch: 0.007     # m, jarak antar sensor = 1 satuan error (lebar array = +-5.5 satuan)
-    kp: 1.5   # NB: satuan error berubah (dulu +-1, kini +-5.5): gain lama dibagi ~5.3
-    ki: 0.15
-    kd: 0.025
+    kp: 0.5   # NB: satuan error berubah (dulu +-1, kini +-5.5): gain lama dibagi ~5.3
+    ki: 0.05
+    kd: 0.00
     setpoint: 0.0            # 0.0 = garis tepat di tengah-tengah array (di antara sensor 6 dan 7)
-    base_speed: 0.20         # m/s
-    turn_slowdown: 0.1      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
-    max_angular: 2.0         # rad/s
+    base_speed: 0.10        # m/s
+    turn_slowdown: 0.55      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
+    max_angular: 0.75         # rad/s
     integral_limit: 40.0
-    lost_speed: 0.10         # m/s hanya pada tahap 'garis putus-putus' (lurus sebentar); sapuan memakai lost_sweep_speed
+    lost_speed: 0.1         # m/s hanya pada tahap 'garis putus-putus' (lurus sebentar); sapuan memakai lost_sweep_speed
     lost_sweep_speed: 0.0    # m/s saat menyapu mencari garis. 0 = putar DI TEMPAT berpusat di tengah sumbu roda (>0 = pusat putar bergeser ke roda dalam: v/w)
     lost_angular: 3.14   # rad/s (HARUS positif; nilai negatif membuat sapuan hampir tidak berputar)
         # --- ingatan deteksi garis (menentukan arah putar saat garis hilang total) ---
     history_len: 15           # jumlah frame terakhir yang diingat (~0.5 s pada 30 Hz)
-    memory_decay: 0.95         # 0..1, frame lama dihitung makin kecil (0.85^umur)
+    memory_decay: 0.85         # 0..1, frame lama dihitung makin kecil (0.85^umur)
     steer_memory_weight: 0.70  # bobot arah belokan terakhir
-    trend_weight: 1.0        # bobot tren posisi garis (kemiringan regresi trend_frames frame terakhir)
-    trend_frames: 5.0        # jumlah frame terakhir untuk menghitung tren
-    edge_weight: 1.5         # bobot 'sisi keluar': garis terakhir menempel di tepi array di sisi mana
+    trend_weight: 0.85        # bobot tren posisi garis (kemiringan regresi trend_frames frame terakhir)
+    trend_frames: 4.0        # jumlah frame terakhir untuk menghitung tren
+    edge_weight: 3.0         # bobot 'sisi keluar': garis terakhir menempel di tepi array di sisi mana
     edge_frac: 0.6           # garis dianggap menempel di tepi bila |posisi| >= edge_frac x setengah lebar array
-    edge_frames: 8.0         # cari sisi keluar dalam sekian frame terakhir
-    last_weight: 1.0         # bobot posisi garis pada frame terakhir terlihat
+    edge_frames: 6.0         # cari sisi keluar dalam sekian frame terakhir
+    last_weight: 1.5        # bobot posisi garis pada frame terakhir terlihat
     lost_sweep_angle: 3.14     # rad, sapuan pertama; tidak ketemu -> balik arah dengan sudut 2x lebih lebar
     sensor_timeout: 0.5        # s, berhenti jika tidak ada data sensor
     enabled: true
