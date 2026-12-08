@@ -1,8 +1,8 @@
 """Logika murni (tanpa ROS) untuk sensor garis. Dipisah supaya bisa diuji offline (tests/sim_check.py).
 
 Tiap sensor IR menghadap lantai. Satu bacaan -> satu bit:
-  kamera (image_to_bit): bit = 1 jika >= on_ratio piksel (di dalam bintik bulat) tergolong 'hitam'.
-  reflektif (scan_to_bit): bit = 1 jika rata-rata pantulan (laser_retro) sinar-sinar sensor cukup rendah.
+  reflektif (scan_to_bit): bit = 1 jika rata-rata pantulan (laser_retro) sinar-sinar sensor cukup rendah. (mode ray)
+  gambar (image_to_bit)  : bit = 1 jika >= on_ratio piksel (di dalam bintik bulat) tergolong 'hitam'. (mode texture)
 Bit ke-i milik sensor ke-i; sensor 0 (LSB) = paling kiri."""
 import numpy as np
 
@@ -16,7 +16,7 @@ def circle_mask(h, w):
 
 
 def image_to_bit(rgb, black_threshold=85, on_ratio=0.45, line_is_black=True, mask=None):
-    """rgb: HxWx3 uint8 dari SATU kamera IR. Return 1 jika sensor melihat garis, selain itu 0.
+    """rgb: HxWx3 uint8 patch lantai di bawah SATU sensor IR. Return 1 jika sensor melihat garis, selain itu 0.
     Hitam = max(R,G,B) < black_threshold, jadi merah/biru (titik & garis penanda di map) tidak terbaca."""
     if line_is_black:
         dark = rgb.max(axis=2) < black_threshold
@@ -29,10 +29,10 @@ def image_to_bit(rgb, black_threshold=85, on_ratio=0.45, line_is_black=True, mas
 
 def scan_to_bit(ranges, intensities, range_min, range_max, white=255.0, black=25.0, on_ratio=0.45, line_is_black=True,
                 noise=0.0, rng=None):
-    """IR reflektif: satu LaserScan (beberapa sinar menghadap lantai) -> satu bit. Pasangan scan_to_bit <-> image_to_bit.
+    """IR reflektif: satu LaserScan (beberapa sinar menghadap lantai) -> satu bit. Pasangan image_to_bit (gambar) <-> scan_to_bit (sinar).
     Tiap sinar mengembalikan 'laser_retro' permukaan yang ditabrak (lantai putih = white, area hitam = black).
     Gelap-nya sinar k = (white - I_k)/(white - black) dibatasi 0..1. Sensor = 1 jika rata-rata gelap >= on_ratio
-    (sama dgn aturan 'on_ratio' pada kamera). Sinar yang tidak kena apa-apa (range inf/di luar batas) diabaikan;
+    (sama dgn aturan 'on_ratio' pada image_to_bit). Sinar yang tidak kena apa-apa (range inf/di luar batas) diabaikan;
     bila tidak ada satu pun yang kena -> 0. noise = simpangan baku derau pada rata-rata intensitas (0 = tanpa derau)."""
     r = np.asarray(ranges, dtype=float)
     i = np.asarray(intensities, dtype=float)
@@ -89,9 +89,9 @@ def find_clusters(bits, weights):
 
 
 class FloorTexture:
-    """Texture lantai (gambar track) yang dibaca langsung: pengganti kamera IR tanpa render Gazebo.
+    """Texture lantai (gambar track) yang dibaca langsung, tanpa render Gazebo (mode texture).
     Satu sensor = bintik bulat berjari-jari 'radius' (m) di posisi dunia (x, y); bintik dibagi grid px x px,
-    tiap titik diambil dari texture -> patch RGB mini yang SAMA bentuknya dgn gambar kamera IR -> image_to_bit.
+    tiap titik diambil dari texture -> patch RGB mini -> image_to_bit.
     Gambar: atas = +Y, kanan = +X, pusat = (cx, cy)."""
 
     def __init__(self, rgb, width, height, cx=0.0, cy=0.0):

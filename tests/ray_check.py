@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Uji OFFLINE sensor IR reflektif (tanpa Gazebo): meniru ray sensor di URDF terhadap mesh map yang SAMA dengan yang
-dimuat Gazebo (maps/models/track/meshes/track_black.stl) lalu membandingkan bit hasilnya dgn bit dari gambar track.png.
+dimuat Gazebo (maps/models/<arena>/meshes/track_black.stl) lalu membandingkan bit hasilnya dgn bit dari gambar track.png.
 Memeriksa: (1) mesh sejajar dengan gambar (tidak terbalik/bergeser), (2) geometri sinar & ambang scan_to_bit benar,
 (3) opsional --loop: robot unicycle + PID dijalankan memakai bit dari sinar.
 
-Pakai:  pip install trimesh rtree   (sekali)   lalu   python3 -I tests/ray_check.py [--poses 600] [--loop]
+Pakai:  pip install trimesh rtree   (sekali)   lalu   python3 -I tests/ray_check.py [--arena arena_test] [--poses 600] [--loop]
 Posisi sensor & parameter sinar dibaca dari URDF (satu-satunya sumber), ambang dari config/line_follower.yaml."""
 import argparse
 import math
@@ -19,13 +19,19 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
+ap.add_argument('--arena', default=None, help='arena_inspire | arena_test (bawaan: default_arena di config/arenas.yaml)')
 ap.add_argument('--poses', type=int, default=600)
 ap.add_argument('--loop', action='store_true', help='jalankan robot + PID dgn bit dari sinar (lambat)')
-ap.add_argument('--image-loop', action='store_true', help='pembanding: loop yang sama tetapi bit dari gambar (sensor kamera/texture)')
+ap.add_argument('--image-loop', action='store_true', help='pembanding: loop yang sama tetapi bit dari gambar (sensor texture)')
 ap.add_argument('--time', type=float, default=30.0)
-ap.add_argument('--x', type=float, default=1.378); ap.add_argument('--y', type=float, default=1.508)
+ap.add_argument('--out', default='', help='simpan gambar lintasan loop (png), mis. /tmp/loop.png')
+ap.add_argument('--x', type=float, default=None); ap.add_argument('--y', type=float, default=None)
+ap.add_argument('--yaw', type=float, default=None)
 a = ap.parse_args()
-sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot'))
+sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot')); sys.path.insert(0, os.path.join(ROOT, 'tests'))
+import _arena                                                                                 # noqa: E402
+AR = _arena.load(a.arena)
+a.x = AR['x'] if a.x is None else a.x; a.y = AR['y'] if a.y is None else a.y; a.yaw = AR['yaw'] if a.yaw is None else a.yaw
 from lf_robot.line_sensing import (FloorTexture, bits_to_int, circle_mask, image_to_bit, scan_to_bit,   # noqa: E402
                                    weights_from_y)
 
@@ -42,10 +48,10 @@ cfg = yaml.safe_load(open(os.path.join(ROOT, 'config/line_follower.yaml')))
 ir = cfg['ir_sensor_node']['ros__parameters']
 fl = cfg['line_follower_node']['ros__parameters']
 WHITE, BLACK, ON, THR = ir['ir_white'], ir['ir_black'], ir['on_ratio'], ir['black_threshold']
-MW, MH = ir['track_width'], ir['track_height']
+MW, MH = AR['width'], AR['height']
 
-mesh = trimesh.load(os.path.join(ROOT, 'maps/models/track/meshes/track_black.stl'))
-tex = np.array(Image.open(os.path.join(ROOT, 'maps/models/track/meshes/track.png')).convert('RGB'))
+mesh = trimesh.load(AR['stl'])
+tex = np.array(Image.open(AR['png']).convert('RGB'))
 floor = FloorTexture(tex, MW, MH)
 mask = circle_mask(8, 8)
 SX = np.array([p[0] * S for p in POS])
@@ -93,6 +99,7 @@ for _ in range(a.poses):
     tot += N
     nonzero_img += sum(bi)
     nonzero_ray += sum(br)
+print(f"arena {AR['name']}: map {MW}x{MH} m")
 print(f'{N} sensor, {RAYS} sinar/sensor, setengah sudut {math.degrees(HALF):.1f} deg, tinggi {IR_Z * 1000:.1f} mm')
 print(f'{a.poses} pose acak dekat garis: bit sinar vs bit gambar berbeda {diff}/{tot} ({100 * diff / tot:.2f}%); '
       f'bit menyala gambar={nonzero_img} sinar={nonzero_ray}')
@@ -100,10 +107,15 @@ print(f'{a.poses} pose acak dekat garis: bit sinar vs bit gambar berbeda {diff}/
 if a.loop:
     from lf_robot.pid import LineFollowerPID
     p = {k: v for k, v in fl.items() if not isinstance(v, (list, bool))}
+    for k in ('junction_policy', 'junction_sequence'):                 # kebijakan percabangan khusus arena (arenas.yaml)
+        if AR[k] is not None:
+            p[k] = AR[k]
     pid = LineFollowerPID(weights_from_y([y * S for _, y in POS], fl['sensor_pitch']), int(fl.get('history_len', 15)),
                           front=fl.get('front_idx', [2, 11]))
-    x, y, th = a.x, a.y, math.pi
+    x, y, th = a.x, a.y, a.yaw
+    x0, y0 = x, y
     dt, lost, dist = 1 / 60, 0, 0.0
+    trail = [(x, y)]
     for _ in range(int(a.time / dt)):
         b = img_bits(x, y, th) if a.image_loop else ray_bits(x, y, th)
         lost += (sum(b) == 0)
@@ -113,4 +125,12 @@ if a.loop:
         nx, ny = x + v * math.cos(th) * dt, y + v * math.sin(th) * dt
         dist += math.hypot(nx - x, ny - y)
         x, y = nx, ny
-    print(f'loop ({"gambar" if a.image_loop else "sinar"}) {a.time:.0f}s: jarak {dist:.2f} m, frame tanpa garis {100 * lost / int(a.time / dt):.1f}%')
+        trail.append((x, y))
+    print(f'loop ({"gambar" if a.image_loop else "sinar"}, mulai {x0:.2f},{y0:.2f}) {a.time:.0f}s: jarak {dist:.2f} m, frame tanpa garis {100 * lost / int(a.time / dt):.1f}%')
+    if a.out:
+        from PIL import ImageDraw
+        im = Image.fromarray(tex).convert('RGB'); dr = ImageDraw.Draw(im); th_, tw_ = tex.shape[:2]
+        pts = [((px / MW + 0.5) * tw_, (0.5 - py / MH) * th_) for px, py in trail]
+        dr.line(pts, fill=(0, 170, 0), width=max(3, tw_ // 600))
+        dr.ellipse([pts[0][0] - 12, pts[0][1] - 12, pts[0][0] + 12, pts[0][1] + 12], fill=(255, 0, 0))
+        im.thumbnail((1400, 1400)); im.save(a.out); print('gambar lintasan:', a.out, '(titik merah = start)')

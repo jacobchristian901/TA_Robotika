@@ -5,18 +5,20 @@ ir_sensor_node:
   ros__parameters:
     use_sim_time: true
     # mode: ray = IR REFLEKTIF (ray sensor + laser_retro map, tanpa render; bawaan). texture = baca gambar lantai
-    # langsung. camera = 14 kamera mini di Gazebo (berat tanpa GPU).
-    # Bisa dipilih saat launch:  ros2 launch lf_robot sim.launch.py ir_mode:=texture
+    # langsung. Bisa dipilih saat launch:  ros2 launch /ws/launch/sim.launch.py ir_mode:=texture
     mode: ray
     n_sensors: 14
     state_topic: /line_sensor/state
-    black_threshold: 85      # piksel hitam jika max(R,G,B) < nilai ini (merah/biru tidak ikut terbaca)
-    on_ratio: 0.45           # sensor = 1 jika >= 45% bintiknya hitam (kamera: piksel; ray: gelap rata-rata sinar)
+    black_threshold: 85      # mode texture: piksel hitam jika max(R,G,B) < nilai ini (merah/biru tidak ikut terbaca)
+    on_ratio: 0.45           # sensor = 1 jika >= 45% bintiknya hitam (texture: piksel; ray: gelap rata-rata sinar)
     line_is_black: true
     log_bits: false
     # --- mode ray (IR reflektif) ---
-    ir_white: 255.0          # laser_retro lantai putih (maps/line_follower.world)
-    ir_black: 25.0           # laser_retro area hitam (maps/models/track/model.sdf)
+    ir_prefix: /ir_sensors     # topik scan: /ir_sensors/ir_<i>/scan
+    publish_rate: 60.0       # Hz, gabungan bit dikirim periodik
+    stale_timeout: 0.25      # s, sensor yang berhenti mengirim scan dianggap 0
+    ir_white: 255.0          # laser_retro lantai putih (maps/worlds/<arena>.world)
+    ir_black: 25.0           # laser_retro area hitam (maps/models/<arena>/model.sdf)
     ir_noise: 0.0            # simpangan baku derau pada intensitas (0 = tanpa derau; coba 15 utk mensimulasikan IR nyata)
     # --- mode texture ---
     sample_rate: 60.0       # Hz, laju sensor (sim time). Tidak bergantung pada render
@@ -24,13 +26,10 @@ ir_sensor_node:
     gt_body_frame: base_footprint   # frame body milik pose ground truth; posisi sensor diambil dari TF frame ini -> ir_<i>
     patch_radius: 0.002      # m, radius bintik tiap sensor di lantai (= 0.0025 x skala robot 0.8)
     patch_px: 8              # titik sampel per sisi bintik
-    # track_image diisi otomatis oleh launch (maps/models/track/meshes/track.png)
+    # track_image, track_width, track_height diisi otomatis oleh launch dari arena terpilih (config/arenas.yaml);
+    # nilai di bawah hanya cadangan bila node dijalankan tanpa launch
     track_width: 3.3         # m, ukuran map (sama dgn meshes/track.dae)
     track_height: 4.4
-    # --- mode camera ---
-    camera_prefix: /ir_sensors     # topik gambar: /ir_sensors/ir_<i>/image_raw
-    publish_rate: 60.0       # Hz, gabungan bit dikirim periodik (kamera 30 Hz sim)
-    stale_timeout: 0.25      # s, kamera yang berhenti mengirim dianggap 0
 
 line_follower_node:
   ros__parameters:

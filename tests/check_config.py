@@ -17,7 +17,7 @@ for m in ['rclpy', 'rclpy.node', 'rclpy.qos', 'sensor_msgs', 'sensor_msgs.msg', 
     sys.modules.setdefault(m, types.ModuleType(m))
 sys.modules['rclpy.node'].Node = object
 sys.modules['rclpy.qos'].qos_profile_sensor_data = None
-for n, mod in [('Image', 'sensor_msgs.msg'), ('Odometry', 'nav_msgs.msg'), ('Int32', 'std_msgs.msg'),
+for n, mod in [('LaserScan', 'sensor_msgs.msg'), ('Odometry', 'nav_msgs.msg'), ('Int32', 'std_msgs.msg'),
                ('Twist', 'geometry_msgs.msg'), ('SetParametersResult', 'rcl_interfaces.msg'),
                ('ParameterDescriptor', 'rcl_interfaces.msg')]:
     setattr(sys.modules[mod], n, object)

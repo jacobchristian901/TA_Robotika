@@ -2,7 +2,7 @@
 """Uji OFFLINE arah putar saat garis hilang (tanpa ROS/Gazebo). Robot unicycle dijalankan di atas texture map
 dengan kode pid yang sama dgn node. Tiap kali garis hilang total, harness mencari 'arah benar' dengan memutar robot di
 tempat ke kiri/kanan pada pose itu (arah yang lebih dulu menemukan garis), lalu membandingkannya dgn keputusan pid.
-Pakai: python3 -I tests/lost_check.py [--n 14] [--time 60] [--sweep-speed 0.0]
+Pakai: python3 -I tests/lost_check.py [--arena arena_test] [--n 14] [--time 60] [--sweep-speed 0.0]
 Laporan: jumlah kejadian hilang, % arah tepat, rata-rata waktu & jarak geser sampai garis ketemu lagi."""
 import argparse, math, os, sys
 import numpy as np
@@ -11,18 +11,20 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
-ap.add_argument('--root', default=ROOT); ap.add_argument('--n', type=int, default=14)
+ap.add_argument('--root', default=ROOT); ap.add_argument('--arena', default=None); ap.add_argument('--n', type=int, default=14)
 ap.add_argument('--time', type=float, default=60.0); ap.add_argument('--sweep-speed', type=float, default=None)
 ap.add_argument('--speeds', default='0.2,0.3'); ap.add_argument('--kps', default='')
 ap.add_argument('--set', nargs='*', default=[], help='timpa parameter, mis. edge_weight=2 trend_weight=1')
 a = ap.parse_args()
-sys.path.insert(0, os.path.join(a.root, 'src/lf_robot'))
+sys.path.insert(0, os.path.join(a.root, 'src/lf_robot')); sys.path.insert(0, os.path.join(a.root, 'tests'))
+import _arena                                                                                    # noqa: E402
 from lf_robot.line_sensing import image_to_bit, circle_mask, bits_to_int, weights_from_y, FloorTexture   # noqa: E402
 from lf_robot.pid import LineFollowerPID                                                        # noqa: E402
 
 cfg = yaml.safe_load(open(os.path.join(a.root, 'config/line_follower.yaml')))['line_follower_node']['ros__parameters']
-tex = np.array(Image.open(os.path.join(a.root, 'maps/models/track/meshes/track.png')).convert('RGB'))
-MW, MH, S = 3.3, 4.4, 0.8
+AR = _arena.load(a.arena, a.root)
+tex = np.array(Image.open(AR['png']).convert('RGB'))
+MW, MH, S = AR['width'], AR['height'], 0.8
 FLOOR = FloorTexture(tex, MW, MH)
 if a.n == 12:
     UX = [0.105, 0.126, 0.1473] + [0.152] * 6 + [0.1473, 0.126, 0.105]
@@ -57,7 +59,9 @@ for kv in a.set:
     k_, v_ = kv.split('='); keys[k_] = float(v_)
 front = cfg.get('front_idx', [2, 9]) if a.n == 12 else [2, 11]
 dt = 1 / 60
-starts = [(1.378, 1.508, math.pi), (1.378, 1.508 - 0.03, math.pi + 0.15), (1.378, 1.508 + 0.03, math.pi - 0.15)]
+def _off(d, dth):                                    # geser sisi kiri robot sejauh d (m) + putar dth (rad) dari pose spawn arena
+    return (AR['x'] - d * math.sin(AR['yaw']), AR['y'] + d * math.cos(AR['yaw']), AR['yaw'] + dth)
+starts = [_off(0, 0), _off(0.03, 0.15), _off(-0.03, -0.15)]
 tot = dict(lostfr=0, frames=0, clear=0, clear_ok=0, ev=0, ok=0, extra=0.0, rec_t=0.0, drift=0.0, nofind=0)
 kps = [float(v) for v in a.kps.split(',')] if a.kps else [keys['kp']]
 for spd in [float(v) for v in a.speeds.split(',')]:

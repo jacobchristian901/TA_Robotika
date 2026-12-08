@@ -1,0 +1,22 @@
+# Daftar arena. Pilih saat launch:  ros2 launch /ws/launch/sim.launch.py arena:=arena_test
+# Tiap arena = maps/models/<arena>/ (model.sdf + meshes/track.png, track.dae, track_black.stl) + maps/worlds/<arena>.world.
+# Dibaca oleh launch/sim.launch.py, maps/build_arena.py, dan tests/*.py.
+#   width, height : ukuran map (m); gambar: atas = +Y, kanan = +X, pusat = (0,0)
+#   spawn         : pose awal robot (x, y [m], yaw [rad]); bisa ditimpa  x:= y:= yaw:=  saat launch
+#   junction_*    : (opsional) kebijakan percabangan khusus arena; bisa ditimpa  junction_policy:=  saat launch
+#   pdf           : (opsional) sumber gambar; maps/build_arena.py merender PDF -> track.png
+default_arena: arena_inspire
+
+arena_inspire:
+  description: Arena INSPIRE 2026 (arena sebelumnya)
+  width: 3.3
+  height: 4.4
+  spawn: {x: 1.317, y: 1.508, yaw: 3.14159}
+
+arena_test:
+  description: Arena uji (line_follower_arena.pdf)
+  pdf: maps/arena_test.pdf
+  width: 2.0
+  height: 1.53
+  spawn: {x: 0.783, y: 0.30, yaw: 1.5708}
+  junction_policy: straight

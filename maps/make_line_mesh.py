@@ -10,7 +10,9 @@ Piksel 'hitam' = max(R,G,B) < --threshold (sama dgn image_to_bit di node), jadi 
 Pemetaan koordinat sama dgn FloorTexture / track.dae: atas gambar = +Y, kanan = +X, pusat map = (0,0).
 
 Butuh: numpy, pillow, opencv-python(-headless), mapbox-earcut     (pip install opencv-python-headless mapbox-earcut)
-Pakai: python3 maps/make_line_mesh.py        (opsi: --image --out --width --height --height-mm --threshold)"""
+Pakai: python3 maps/make_line_mesh.py --arena arena_test      (ukuran & path dari config/arenas.yaml)
+       python3 maps/make_line_mesh.py                         (opsi manual: --image --out --width --height --thickness --threshold)
+Lebih lengkap (png + dae + stl sekaligus): python3 maps/build_arena.py <arena>"""
 import argparse
 import os
 import struct
@@ -18,6 +20,7 @@ import struct
 import cv2
 import mapbox_earcut as earcut
 import numpy as np
+import yaml
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -103,11 +106,15 @@ def write_stl(path, V, T):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    d = os.path.join(HERE, 'models', 'track', 'meshes')
+    ap.add_argument('--arena', default=None, help='nama arena di config/arenas.yaml (mengisi ukuran & path)')
+    pre, _ = ap.parse_known_args()
+    cfg = yaml.safe_load(open(os.path.join(HERE, '..', 'config', 'arenas.yaml')))
+    arena = pre.arena or cfg['default_arena']
+    d = os.path.join(HERE, 'models', arena, 'meshes')
     ap.add_argument('--image', default=os.path.join(d, 'track.png'))
     ap.add_argument('--out', default=os.path.join(d, 'track_black.stl'))
-    ap.add_argument('--width', type=float, default=3.3)
-    ap.add_argument('--height', type=float, default=4.4)
+    ap.add_argument('--width', type=float, default=float(cfg[arena]['width']))
+    ap.add_argument('--height', type=float, default=float(cfg[arena]['height']))
     ap.add_argument('--thickness', type=float, default=0.001, help='tebal mesh hitam (m); puncak = tinggi texture track.dae')
     ap.add_argument('--threshold', type=int, default=85)
     a = ap.parse_args()

@@ -2,7 +2,7 @@
 <package format="3">
   <name>lf_robot</name>
   <version>0.1.0</version>
-  <description>Line follower TA Robotika: simulasi Gazebo, sensor IR (dari kamera), PID</description>
+  <description>Line follower TA Robotika: simulasi Gazebo, sensor IR reflektif (ray sensor), PID</description>
   <maintainer email="you@example.com">alien</maintainer>
   <license>MIT</license>
   <exec_depend>rclpy</exec_depend>

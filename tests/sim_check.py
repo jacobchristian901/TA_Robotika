@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
 """Uji OFFLINE (tanpa ROS/Gazebo): robot unicycle digerakkan di atas texture map memakai kode yang SAMA
-dengan node (line_sensing.image_to_bit + pid.LineFollowerPID). Tiap sensor IR dirender sebagai gambar
-mini 16x16 px di posisi sensornya (seperti kamera IR di Gazebo), lalu diubah jadi 1 bit.
-Pakai: python3 -I tests/sim_check.py [--kp 1.5 --speed 0.3 --time 120 --seq L,S --policy straight --out hasil.png]"""
+dengan node (line_sensing.image_to_bit + pid.LineFollowerPID). Tiap sensor IR dibaca sebagai patch
+gambar mini di posisi sensornya (seperti mode texture di node), lalu diubah jadi 1 bit.
+Pakai: python3 -I tests/sim_check.py [--arena arena_test --kp 1.5 --speed 0.3 --time 120 --seq L,S --policy straight --out hasil.png]
+--arena memilih map + pose awal dari config/arenas.yaml (x, y, yaw, policy bisa ditimpa lewat opsi)."""
 import argparse, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot'))
+sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot')); sys.path.insert(0, os.path.join(ROOT, 'tests'))
+import _arena                                                                                 # noqa: E402
 from lf_robot.line_sensing import image_to_bit, circle_mask, bits_to_int, weights_from_y, FloorTexture     # noqa: E402
 from lf_robot.pid import LineFollowerPID                                                     # noqa: E402
 
 ap = argparse.ArgumentParser()
+ap.add_argument('--arena', default=None, help='arena_inspire | arena_test (bawaan: default_arena di config/arenas.yaml)')
 ap.add_argument('--kp', type=float, default=0.36); ap.add_argument('--ki', type=float, default=0.047)
 ap.add_argument('--kd', type=float, default=0.015); ap.add_argument('--speed', type=float, default=0.3)
 ap.add_argument('--time', type=float, default=60.0)
-ap.add_argument('--x', type=float, default=1.378); ap.add_argument('--y', type=float, default=1.508)
-ap.add_argument('--yaw', type=float, default=math.pi)
-ap.add_argument('--seq', default=''); ap.add_argument('--policy', default='straight')
+ap.add_argument('--x', type=float, default=None); ap.add_argument('--y', type=float, default=None)
+ap.add_argument('--yaw', type=float, default=None)
+ap.add_argument('--seq', default=None); ap.add_argument('--policy', default=None)
 ap.add_argument('--out', default='/tmp/sim_check.png')
 a = ap.parse_args()
+AR = _arena.load(a.arena)
+a.x = AR['x'] if a.x is None else a.x; a.y = AR['y'] if a.y is None else a.y; a.yaw = AR['yaw'] if a.yaw is None else a.yaw
+a.seq = (AR['junction_sequence'] or '') if a.seq is None else a.seq
+a.policy = (AR['junction_policy'] or 'straight') if a.policy is None else a.policy
+print(f"arena {AR['name']}: map {AR['width']}x{AR['height']} m, start ({a.x:.3f}, {a.y:.3f}, yaw {a.yaw:.3f}), policy={a.policy}")
 
-TEX = os.path.join(ROOT, 'maps/models/track/meshes/track.png')
+TEX = AR['png']
 tex = np.array(Image.open(TEX).convert('RGB')); TH, TW = tex.shape[:2]
-MW, MH = 3.3, 4.4
+MW, MH = AR['width'], AR['height']
 # posisi sensor di base_footprint (x depan, y kiri) - SAMA dengan urdf/lf_robot.urdf.xacro (skala S) dan
 # memakai kode patch yang sama dgn ir_sensor_node mode texture (FloorTexture.patch + image_to_bit)
 S = 0.8
