@@ -33,6 +33,7 @@ def _setup(context):
     # Cek file lebih dulu: error jelas, bukan Gazebo yang menggantung.
     need = [cfg, xacro_file, models / 'track' / 'model.config',
             models / 'track' / 'meshes' / 'track.png',
+            models / 'track' / 'meshes' / 'track_black.stl',
             Path(pkg) / 'meshes' / 'base_link.stl',
             Path(pkg) / 'meshes' / 'left_wheel_1.stl',
             Path(pkg) / 'meshes' / 'right_wheel_1.stl']
@@ -44,12 +45,15 @@ def _setup(context):
 
     # xacro diproses di sini -> kalau URDF salah, error langsung muncul di terminal.
     ir_mode = lc('ir_mode').strip().lower()
-    if ir_mode not in ('texture', 'camera'):
-        raise RuntimeError(f"ir_mode={ir_mode!r} tidak valid (texture | camera)")
+    if ir_mode not in ('ray', 'texture', 'camera'):
+        raise RuntimeError(f"ir_mode={ir_mode!r} tidak valid (ray | texture | camera)")
+    rate = lc('ir_rate').strip()                          # kosong = bawaan tiap mode (ray 100 Hz, camera 30 Hz)
     urdf = xacro.process_file(str(xacro_file), mappings={
+        'ir_rays': 'true' if ir_mode == 'ray' else 'false',                # ray sensor hanya di mode ray
         'ir_cameras': 'true' if ir_mode == 'camera' else 'false',          # kamera hanya di mode camera
         'ir_ground_truth': 'true' if ir_mode == 'texture' else 'false',    # p3d hanya di mode texture
-        'ir_rate': lc('ir_rate')}).toxml()
+        **({'ir_ray_rate': rate} if (rate and ir_mode == 'ray') else {}),
+        **({'ir_rate': rate} if (rate and ir_mode == 'camera') else {})}).toxml()
     # Gazebo Classic sering gagal memuat package:// -> ganti ke path file absolut
     urdf = urdf.replace('package://lf_robot/', 'file://' + pkg + '/')
 
@@ -94,9 +98,9 @@ def generate_launch_description():
         d('junction_sequence', default_value='', description='mis. "L,S,R"'),
         d('follow', default_value='true', description='false = robot hanya spawn'),
         d('camera', default_value='true', description='false = ir_sensor_node tidak dijalankan (isolasi masalah)'),
-        d('ir_mode', default_value='texture',
-          description='texture = sensor dari texture lantai tanpa render (ringan); camera = 14 kamera Gazebo (berat)'),
-        d('ir_rate', default_value='30', description='Hz tiap kamera IR (hanya ir_mode:=camera)'),
+        d('ir_mode', default_value='ray',
+          description='ray = IR reflektif (ray sensor + laser_retro map); texture = baca gambar lantai; camera = 14 kamera (berat)'),
+        d('ir_rate', default_value='', description='Hz tiap sensor IR; kosong = bawaan (ray 100, camera 30)'),
         d('gui', default_value='true'),
         d('verbose', default_value='false'),
         d('spawn_delay', default_value='6.0'),

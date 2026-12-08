@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- LF_TARobo: URDF asli + (1) base_footprint dengan depan = +X, (2) arah putar roda diseragamkan,
-     (3) 14 sensor IR, masing-masing = kamera mini menghadap lantai (atau mode texture tanpa render), (4) plugin diff drive. -->
+     (3) 14 sensor IR reflektif: tiap sensor = ray sensor (sinar ke lantai) yang membaca laser_retro permukaan map
+     (mode ray; mode camera/texture tetap tersedia sebagai cadangan), (4) plugin diff drive. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="LF_TARobo">
 
   <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
@@ -16,13 +17,22 @@
        2*ir_patch_r di lantai; FOV dihitung dari tinggi ir_z. ir_z = 4 mm dipilih karena dari hasil ray-cast mesh
        base_link, pada tinggi ini kamera tidak melihat badan robot (pada 8 mm sebagian sensor melihatnya).
        Samakan dgn config/line_follower.yaml: jumlah sensor, black_threshold, on_ratio. -->
-  <xacro:arg name="ir_cameras" default="true"/>        <!-- true = 14 kamera IR di Gazebo (berat tanpa GPU) -->
+  <xacro:arg name="ir_rays" default="true"/>           <!-- true = 14 sensor IR reflektif (ray sensor, tanpa render) -->
+  <xacro:arg name="ir_cameras" default="false"/>       <!-- true = 14 kamera IR di Gazebo (berat tanpa GPU) -->
   <xacro:arg name="ir_ground_truth" default="false"/>  <!-- true = publish pose asli utk mode texture (ringan) -->
-  <xacro:arg name="ir_rate" default="30"/>
+  <xacro:arg name="ir_rate" default="30"/>             <!-- Hz tiap kamera (hanya ir_cameras) -->
+  <xacro:arg name="ir_ray_rate" default="100"/>        <!-- Hz tiap sensor IR reflektif -->
   <xacro:property name="ir_z"        value="${0.004*s}"/>    <!-- tinggi kamera IR dari lantai (m) -->
   <xacro:property name="ir_patch_r"  value="${0.0025*s}"/>   <!-- radius bintik yang dilihat tiap sensor di lantai (m) -->
   <xacro:property name="ir_w"        value="8"/>        <!-- resolusi kamera IR (px, persegi); kecil = cukup, biaya render ~tetap -->
   <xacro:property name="ir_rate"     value="$(arg ir_rate)"/>  <!-- Hz tiap kamera -->
+  <xacro:property name="ir_ray_rate_hz" value="$(arg ir_ray_rate)"/>
+  <!-- Sensor IR reflektif: ir_ray_n sinar tersebar melintang (kiri-kanan robot) di dalam bintik berjari-jari ir_patch_r
+       di lantai. Tiap sinar mengembalikan 'laser_retro' permukaan yang ditabrak: lantai putih (world) = tinggi,
+       area hitam map (maps/models/track/meshes/track_black.stl) = rendah. ir_node merata-ratakan sinar jadi 1 bit. -->
+  <xacro:property name="ir_ray_n"    value="5"/>
+  <xacro:property name="ir_ray_half" value="${atan2(ir_patch_r, ir_z)}"/>   <!-- setengah sudut sebar (rad) -->
+  <xacro:property name="ir_retro_robot" value="255"/>   <!-- badan robot dibaca 'putih' supaya tidak pernah jadi garis palsu -->
   <xacro:property name="wheel_r"      value="${0.0105*s}"/>
   <xacro:property name="wheel_sep"    value="${0.150*s}"/>   <!-- jarak pusat roda kiri-kanan, diukur dari STL -->
 
@@ -118,8 +128,8 @@
   <xacro:caster name="caster_rear"  x="-0.030"/>
 
   <!-- ===== 14 sensor IR (ir_0 = paling kiri ... ir_13 = paling kanan) =====
-       Posisi (x,y) harus cocok dgn sensor_y di config/line_follower.yaml. Tiap kamera publish
-       /ir_sensors/ir_<i>/image_raw; ir_sensor_node mengubah tiap gambar jadi 1 bit (hitam=1).
+       Posisi (x,y) harus cocok dgn sensor_y di config/line_follower.yaml. Mode ray: tiap sensor publish
+       /ir_sensors/ir_<i>/scan (LaserScan: ranges + intensities = laser_retro); ir_sensor_node mengubahnya jadi 1 bit (hitam=1).
        Kotak merah hanya penanda visual, diletakkan DI ATAS kamera supaya tidak terlihat oleh kamera. -->
   <xacro:macro name="ir_sensor" params="idx x y">
     <link name="ir_${idx}">
@@ -137,6 +147,32 @@
     </joint>
     <gazebo reference="ir_${idx}"><material>Gazebo/Red</material></gazebo>
     <gazebo reference="ir_${idx}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
+    <xacro:if value="$(arg ir_rays)">
+      <gazebo reference="ir_${idx}">
+        <sensor type="ray" name="ir_ray_${idx}">
+          <always_on>true</always_on>
+          <visualize>false</visualize>
+          <update_rate>${ir_ray_rate_hz}</update_rate>
+          <ray>
+            <scan>
+              <horizontal>
+                <samples>${ir_ray_n}</samples><resolution>1</resolution>
+                <min_angle>${-ir_ray_half}</min_angle><max_angle>${ir_ray_half}</max_angle>
+              </horizontal>
+            </scan>
+            <range><min>0.0003</min><max>0.02</max><resolution>0.0001</resolution></range>
+          </ray>
+          <plugin name="ir_ray_plugin_${idx}" filename="libgazebo_ros_ray_sensor.so">
+            <ros>
+              <namespace>/ir_sensors</namespace>
+              <remapping>~/out:=ir_${idx}/scan</remapping>
+            </ros>
+            <output_type>sensor_msgs/LaserScan</output_type>
+            <frame_name>ir_${idx}</frame_name>
+          </plugin>
+        </sensor>
+      </gazebo>
+    </xacro:if>
     <xacro:if value="$(arg ir_cameras)">
       <gazebo reference="ir_${idx}">
         <sensor type="camera" name="ir_cam_${idx}">
@@ -164,6 +200,13 @@
   <gazebo reference="right_wheel_1"><material>Gazebo/Black</material></gazebo>
   <gazebo reference="left_wheel_1"><material>Gazebo/Black</material></gazebo>
   <!-- Tampilkan link kamera/IR/tiang di tree Gazebo (tanpa ini fixed joint di-lump jadi satu link) -->
+
+  <!-- ===== Retro badan robot = putih (sinar IR yang kebetulan kena badan/roda/caster tidak jadi 'garis') ===== -->
+  <gazebo reference="base_link"><laserRetro>${ir_retro_robot}</laserRetro></gazebo>
+  <gazebo reference="right_wheel_1"><laserRetro>${ir_retro_robot}</laserRetro></gazebo>
+  <gazebo reference="left_wheel_1"><laserRetro>${ir_retro_robot}</laserRetro></gazebo>
+  <gazebo reference="caster_front"><laserRetro>${ir_retro_robot}</laserRetro></gazebo>
+  <gazebo reference="caster_rear"><laserRetro>${ir_retro_robot}</laserRetro></gazebo>
 
   <!-- ===== Gesekan roda ===== -->
   <gazebo reference="right_wheel_1"><mu1>1.0</mu1><mu2>1.0</mu2><kp>500000.0</kp><kd>10.0</kd><minDepth>${0.0005*s}</minDepth></gazebo>

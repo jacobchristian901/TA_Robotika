@@ -1,7 +1,8 @@
 """Logika murni (tanpa ROS) untuk sensor garis. Dipisah supaya bisa diuji offline (tests/sim_check.py).
 
-Tiap sensor IR = satu kamera mini yang menghadap lantai. Satu gambar -> satu bit:
-  bit = 1 jika >= on_ratio piksel (di dalam bintik bulat) tergolong 'hitam'.
+Tiap sensor IR menghadap lantai. Satu bacaan -> satu bit:
+  kamera (image_to_bit): bit = 1 jika >= on_ratio piksel (di dalam bintik bulat) tergolong 'hitam'.
+  reflektif (scan_to_bit): bit = 1 jika rata-rata pantulan (laser_retro) sinar-sinar sensor cukup rendah.
 Bit ke-i milik sensor ke-i; sensor 0 (LSB) = paling kiri."""
 import numpy as np
 
@@ -24,6 +25,29 @@ def image_to_bit(rgb, black_threshold=85, on_ratio=0.45, line_is_black=True, mas
     if mask is None or mask.shape != dark.shape:
         mask = np.ones_like(dark, dtype=bool)
     return 1 if dark[mask].mean() >= on_ratio else 0
+
+
+def scan_to_bit(ranges, intensities, range_min, range_max, white=255.0, black=25.0, on_ratio=0.45, line_is_black=True,
+                noise=0.0, rng=None):
+    """IR reflektif: satu LaserScan (beberapa sinar menghadap lantai) -> satu bit. Pasangan scan_to_bit <-> image_to_bit.
+    Tiap sinar mengembalikan 'laser_retro' permukaan yang ditabrak (lantai putih = white, area hitam = black).
+    Gelap-nya sinar k = (white - I_k)/(white - black) dibatasi 0..1. Sensor = 1 jika rata-rata gelap >= on_ratio
+    (sama dgn aturan 'on_ratio' pada kamera). Sinar yang tidak kena apa-apa (range inf/di luar batas) diabaikan;
+    bila tidak ada satu pun yang kena -> 0. noise = simpangan baku derau pada rata-rata intensitas (0 = tanpa derau)."""
+    r = np.asarray(ranges, dtype=float)
+    i = np.asarray(intensities, dtype=float)
+    n = min(len(r), len(i))
+    r, i = r[:n], i[:n]
+    ok = np.isfinite(r) & (r >= range_min) & (r <= range_max)
+    if not ok.any():
+        return 0
+    mean_i = float(i[ok].mean())
+    if noise > 0:
+        mean_i += float((rng or np.random).normal(0.0, noise))
+    dark = min(max((white - mean_i) / max(white - black, 1e-9), 0.0), 1.0)
+    if not line_is_black:
+        dark = 1.0 - dark
+    return 1 if dark >= on_ratio else 0
 
 
 def bits_to_int(bits):

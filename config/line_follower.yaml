@@ -4,15 +4,20 @@
 ir_sensor_node:
   ros__parameters:
     use_sim_time: true
-    # mode: texture = TANPA render kamera (ringan, laju stabil). camera = 14 kamera mini di Gazebo (berat tanpa GPU).
-    # Bisa dipilih saat launch:  ros2 launch lf_robot sim.launch.py ir_mode:=camera
-    mode: texture
+    # mode: ray = IR REFLEKTIF (ray sensor + laser_retro map, tanpa render; bawaan). texture = baca gambar lantai
+    # langsung. camera = 14 kamera mini di Gazebo (berat tanpa GPU).
+    # Bisa dipilih saat launch:  ros2 launch lf_robot sim.launch.py ir_mode:=texture
+    mode: ray
     n_sensors: 14
     state_topic: /line_sensor/state
     black_threshold: 85      # piksel hitam jika max(R,G,B) < nilai ini (merah/biru tidak ikut terbaca)
-    on_ratio: 0.45           # sensor = 1 jika >= 45% piksel di bintiknya hitam
+    on_ratio: 0.45           # sensor = 1 jika >= 45% bintiknya hitam (kamera: piksel; ray: gelap rata-rata sinar)
     line_is_black: true
     log_bits: false
+    # --- mode ray (IR reflektif) ---
+    ir_white: 255.0          # laser_retro lantai putih (maps/line_follower.world)
+    ir_black: 25.0           # laser_retro area hitam (maps/models/track/model.sdf)
+    ir_noise: 0.0            # simpangan baku derau pada intensitas (0 = tanpa derau; coba 15 utk mensimulasikan IR nyata)
     # --- mode texture ---
     sample_rate: 60.0       # Hz, laju sensor (sim time). Tidak bergantung pada render
     ground_truth_topic: /ir_sensors/ground_truth

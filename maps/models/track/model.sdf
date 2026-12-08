@@ -9,6 +9,21 @@
         <cast_shadows>false</cast_shadows>
         <geometry><mesh><uri>model://track/meshes/track.dae</uri></mesh></geometry>
       </visual>
+      <!-- Sensor IR reflektif: area HITAM map sebagai collision (hasil maps/make_line_mesh.py dari track.png).
+           laser_retro rendah = pantulan IR kecil. Lantai putih di world punya laser_retro 255.
+           collide_bitmask 0 + collide_without_contact: roda tidak pernah menyentuhnya (hanya sinar sensor yang
+           'melihatnya'), jadi tidak mengganggu fisika. Puncak mesh z = 1 mm = tinggi texture track.dae. -->
+      <collision name="black_areas">
+        <laser_retro>25</laser_retro>
+        <geometry><mesh><uri>model://track/meshes/track_black.stl</uri></mesh></geometry>
+        <surface>
+          <contact>
+            <collide_without_contact>true</collide_without_contact>
+            <collide_without_contact_bitmask>0x00</collide_without_contact_bitmask>
+            <collide_bitmask>0x00</collide_bitmask>
+          </contact>
+        </surface>
+      </collision>
     </link>
   </model>
 </sdf>
