@@ -7,7 +7,7 @@
   <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
        inersia, posisi sensor IR, caster, dan roda ikut berubah. Setelah mengganti, sesuaikan juga
        sensor_y di config/line_follower.yaml (dikali skala yg sama) dan posisi spawn (lihat README). ===== -->
-  <xacro:property name="s"  value="0.7"/>
+  <xacro:property name="s"  value="0.75"/>
   <xacro:property name="s3" value="${s*s*s}"/>
   <xacro:property name="s5" value="${s*s*s*s*s}"/>
 
