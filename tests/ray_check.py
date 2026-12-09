@@ -5,11 +5,11 @@ Memeriksa: (1) mesh sejajar dengan gambar (tidak terbalik/bergeser), (2) geometr
 (3) opsional --loop: robot unicycle + PID dijalankan memakai bit dari sinar.
 
 Pakai:  pip install trimesh rtree   (sekali)   lalu   python3 -I tests/ray_check.py [--arena arena_test] [--poses 600] [--loop]
-Posisi sensor & parameter sinar dibaca dari URDF (satu-satunya sumber), ambang dari config/line_follower.yaml."""
+Posisi sensor & parameter sinar dibaca dari URDF (satu-satunya sumber), ambang dari config/line_follower.yaml,
+parameter PID dari line_follower.yaml + config/pid/<arena>.yaml (sama dgn launch)."""
 import argparse
 import math
 import os
-import re
 import sys
 
 import numpy as np
@@ -22,7 +22,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--arena', default=None, help='arena_inspire | arena_test (bawaan: default_arena di config/arenas.yaml)')
 ap.add_argument('--poses', type=int, default=600)
 ap.add_argument('--loop', action='store_true', help='jalankan robot + PID dgn bit dari sinar (lambat)')
-ap.add_argument('--image-loop', action='store_true', help='pembanding: loop yang sama tetapi bit dari gambar (sensor texture)')
+ap.add_argument('--image-loop', action='store_true', help='pembanding: loop yang sama tetapi bit dari gambar track.png (bukan dari sinar)')
 ap.add_argument('--time', type=float, default=30.0)
 ap.add_argument('--out', default='', help='simpan gambar lintasan loop (png), mis. /tmp/loop.png')
 ap.add_argument('--x', type=float, default=None); ap.add_argument('--y', type=float, default=None)
@@ -32,22 +32,20 @@ sys.path.insert(0, os.path.join(ROOT, 'src/lf_robot')); sys.path.insert(0, os.pa
 import _arena                                                                                 # noqa: E402
 AR = _arena.load(a.arena)
 a.x = AR['x'] if a.x is None else a.x; a.y = AR['y'] if a.y is None else a.y; a.yaw = AR['yaw'] if a.yaw is None else a.yaw
-from lf_robot.line_sensing import (FloorTexture, bits_to_int, circle_mask, image_to_bit, scan_to_bit,   # noqa: E402
-                                   weights_from_y)
+from lf_robot.line_sensing import bits_to_int, scan_to_bit, weights_from_y                    # noqa: E402
+from _floor import FloorTexture, circle_mask, image_to_bit                                    # noqa: E402
 
-xacro = open(os.path.join(ROOT, 'src/lf_robot/urdf/lf_robot.urdf.xacro')).read()
-S = float(re.search(r'name="s"\s+value="([0-9.]+)"', xacro).group(1))
-POS = [(float(x), float(y)) for x, y in re.findall(r'<xacro:ir_sensor idx="\d+" x="([-0-9.]+)" y="([-0-9.]+)"', xacro)]
+GEO = _arena.robot_geometry()
+S, POS = GEO['S'], GEO['POS']
 N = len(POS)
 IR_Z = 0.004 * S
 PATCH_R = 0.0025 * S
-RAYS = int(re.search(r'name="ir_ray_n"\s+value="(\d+)"', xacro).group(1))
+RAYS = GEO['RAYS']
 HALF = math.atan2(PATCH_R, IR_Z)
 ANG = np.linspace(-HALF, HALF, RAYS)
-cfg = yaml.safe_load(open(os.path.join(ROOT, 'config/line_follower.yaml')))
-ir = cfg['ir_sensor_node']['ros__parameters']
-fl = cfg['line_follower_node']['ros__parameters']
-WHITE, BLACK, ON, THR = ir['ir_white'], ir['ir_black'], ir['on_ratio'], ir['black_threshold']
+ir = yaml.safe_load(open(os.path.join(ROOT, 'config/line_follower.yaml')))['ir_sensor_node']['ros__parameters']
+fl = _arena.controller_params(AR['name'])               # line_follower.yaml + config/pid/<arena>.yaml
+WHITE, BLACK, ON, THR = ir['ir_white'], ir['ir_black'], ir['on_ratio'], 85    # THR: ambang piksel hitam utk gambar (= make_line_mesh --threshold)
 MW, MH = AR['width'], AR['height']
 
 mesh = trimesh.load(AR['stl'])
@@ -107,9 +105,6 @@ print(f'{a.poses} pose acak dekat garis: bit sinar vs bit gambar berbeda {diff}/
 if a.loop:
     from lf_robot.pid import LineFollowerPID
     p = {k: v for k, v in fl.items() if not isinstance(v, (list, bool))}
-    for k in ('junction_policy', 'junction_sequence'):                 # kebijakan percabangan khusus arena (arenas.yaml)
-        if AR[k] is not None:
-            p[k] = AR[k]
     pid = LineFollowerPID(weights_from_y([y * S for _, y in POS], fl['sensor_pitch']), int(fl.get('history_len', 15)),
                           front=fl.get('front_idx', [2, 11]))
     x, y, th = a.x, a.y, a.yaw

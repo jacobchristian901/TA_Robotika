@@ -6,8 +6,8 @@ geometri collision, bukan cuma gambar. Lantai putih = collision bidang (retro ti
 ini (retro rendah, di model track). Area putih di dalam area hitam (garis putih di lantai hitam) menjadi LUBANG
 pada mesh, jadi di situ sinar jatuh ke lantai putih -> terbaca putih.
 
-Piksel 'hitam' = max(R,G,B) < --threshold (sama dgn image_to_bit di node), jadi garis merah/biru tidak ikut.
-Pemetaan koordinat sama dgn FloorTexture / track.dae: atas gambar = +Y, kanan = +X, pusat map = (0,0).
+Piksel 'hitam' = max(R,G,B) < --threshold, jadi garis merah/biru tidak ikut.
+Pemetaan koordinat sama dgn track.dae: atas gambar = +Y, kanan = +X, pusat map = (0,0).
 
 Butuh: numpy, pillow, opencv-python(-headless), mapbox-earcut     (pip install opencv-python-headless mapbox-earcut)
 Pakai: python3 maps/make_line_mesh.py --arena arena_test      (ukuran & path dari config/arenas.yaml)

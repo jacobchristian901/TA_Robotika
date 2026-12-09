@@ -1,35 +1,23 @@
+# Parameter BERSAMA semua arena (sensor, ingatan garis, percabangan, area hitam, garis putus-putus).
+# PID, kecepatan, dan kebijakan percabangan tiap arena ada di config/pid/<arena>.yaml dan menimpa file ini.
 # Semua parameter bisa diganti dari luar:
-#   - saat launch:   ros2 launch lf_robot sim.launch.py kp:=0.8 base_speed:=0.2
+#   - saat launch:   ros2 launch /ws/launch/sim.launch.py arena:=arena_test kp:=0.8 base_speed:=0.2
 #   - saat jalan:    ros2 param set /line_follower_node kp 0.8
 ir_sensor_node:
   ros__parameters:
     use_sim_time: true
-    # mode: ray = IR REFLEKTIF (ray sensor + laser_retro map, tanpa render; bawaan). texture = baca gambar lantai
-    # langsung. Bisa dipilih saat launch:  ros2 launch /ws/launch/sim.launch.py ir_mode:=texture
-    mode: ray
+    # IR REFLEKTIF: tiap sensor = ray sensor Gazebo yang membaca laser_retro permukaan map (lihat README bagian 4)
     n_sensors: 14
     state_topic: /line_sensor/state
-    black_threshold: 85      # mode texture: piksel hitam jika max(R,G,B) < nilai ini (merah/biru tidak ikut terbaca)
-    on_ratio: 0.45           # sensor = 1 jika >= 45% bintiknya hitam (texture: piksel; ray: gelap rata-rata sinar)
+    on_ratio: 0.45           # sensor = 1 jika rata-rata gelap sinar-sinarnya >= 45%
     line_is_black: true
     log_bits: false
-    # --- mode ray (IR reflektif) ---
     ir_prefix: /ir_sensors     # topik scan: /ir_sensors/ir_<i>/scan
     publish_rate: 60.0       # Hz, gabungan bit dikirim periodik
     stale_timeout: 0.25      # s, sensor yang berhenti mengirim scan dianggap 0
     ir_white: 255.0          # laser_retro lantai putih (maps/worlds/<arena>.world)
     ir_black: 25.0           # laser_retro area hitam (maps/models/<arena>/model.sdf)
     ir_noise: 0.0            # simpangan baku derau pada intensitas (0 = tanpa derau; coba 15 utk mensimulasikan IR nyata)
-    # --- mode texture ---
-    sample_rate: 60.0       # Hz, laju sensor (sim time). Tidak bergantung pada render
-    ground_truth_topic: /ir_sensors/ground_truth
-    gt_body_frame: base_footprint   # frame body milik pose ground truth; posisi sensor diambil dari TF frame ini -> ir_<i>
-    patch_radius: 0.002      # m, radius bintik tiap sensor di lantai (= 0.0025 x skala robot 0.8)
-    patch_px: 8              # titik sampel per sisi bintik
-    # track_image, track_width, track_height diisi otomatis oleh launch dari arena terpilih (config/arenas.yaml);
-    # nilai di bawah hanya cadangan bila node dijalankan tanpa launch
-    track_width: 3.3         # m, ukuran map (sama dgn meshes/track.dae)
-    track_height: 4.4
 
 line_follower_node:
   ros__parameters:
@@ -39,14 +27,8 @@ line_follower_node:
     sensor_y: [0.0416, 0.0372, 0.0332, 0.0272, 0.02, 0.012, 0.004, -0.004, -0.012, -0.02, -0.0272, -0.0332, -0.0372, -0.0416] # m, posisi lateral tiap sensor (kiri +) = URDF x skala 0.8. U: 8 di papan depan (jarak 10 mm x skala) + 3 sudut/lengan tiap sisi
     front_idx: [2, 11]      # sensor yang sejajar melintang (8 tengah + 2 sudut); sensor lengan (0,1,12,13) = penyaring 'gema' garis miring
     sensor_pitch: 0.007     # m, jarak antar sensor = 1 satuan error (lebar array = +-5.5 satuan)
-    kp: 0.25 # NB: satuan error berubah (dulu +-1, kini +-5.5): gain lama dibagi ~5.3
-    ki: 0.2
-    kd: 0.025
-    setpoint: 0.0            # 0.0 = garis tepat di tengah-tengah array (di antara sensor 6 dan 7)
-    base_speed: 0.25        # m/s
-    turn_slowdown: 0.35      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
-    max_angular: 3.14         # rad/s
-    integral_limit: 100.0
+    # --- kp, ki, kd, setpoint, base_speed, turn_slowdown, max_angular, integral_limit, junction_policy,
+    #     junction_sequence: ada di config/pid/<arena>.yaml (nilai per arena, menimpa file ini) ---
     lost_speed: 0.1         # m/s hanya pada tahap 'garis putus-putus' (lurus sebentar); sapuan memakai lost_sweep_speed
     lost_sweep_speed: 0.0    # m/s saat menyapu mencari garis. 0 = putar DI TEMPAT berpusat di tengah sumbu roda (>0 = pusat putar bergeser ke roda dalam: v/w)
     lost_angular: 3.14   # rad/s (HARUS positif; nilai negatif membuat sapuan hampir tidak berputar)
@@ -64,11 +46,9 @@ line_follower_node:
     sensor_timeout: 0.5        # s, berhenti jika tidak ada data sensor
     enabled: true
     # --- percabangan ---
-    junction_policy: straight  # straight | left | right  (dipakai bila junction_sequence habis)
-    junction_sequence: " "       # keputusan per percabangan, urut, mis. "L,S,R" (L=kiri S=lurus R=kanan)
     fork_prefer: right         # sisi pilihan bila dua cabang sama jauhnya dari posisi lurus
-    line_width_max: 2.25   # lebar garis normal maks (satuan = jarak antar sensor 6.9 mm); lebih lebar = persilangan/tikungan/blok
-    cross_margin: 2.5  # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
+    line_width_max: 3.0  # lebar garis normal maks (satuan = jarak antar sensor 6.9 mm); lebih lebar = persilangan/tikungan/blok
+    cross_margin: 3.0  # melebar >= nilai ini ke KEDUA sisi posisi garis = persilangan / garis melintang
     corner_margin: 2.25  # melebar jauh ke SATU sisi = tikungan tajam (ikuti), kurang dari itu = setir dibekukan
     merge_gap: 2.4   # kelompok terpisah <= ini dianggap satu (1 sensor mati sesaat = jarak ~2.3 pada pitch 7 mm)
     junction_confirm_time: 0.02 # s, percabangan harus bertahan segini lama sebelum dihitung

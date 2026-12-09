@@ -1,9 +1,9 @@
 # Daftar arena. Pilih saat launch:  ros2 launch /ws/launch/sim.launch.py arena:=arena_test
 # Tiap arena = maps/models/<arena>/ (model.sdf + meshes/track.png, track.dae, track_black.stl) + maps/worlds/<arena>.world.
+# Pengaturan PID/kecepatan/percabangan tiap arena ada di config/pid/<arena>.yaml (bukan di sini).
 # Dibaca oleh launch/sim.launch.py, maps/build_arena.py, dan tests/*.py.
 #   width, height : ukuran map (m); gambar: atas = +Y, kanan = +X, pusat = (0,0)
 #   spawn         : pose awal robot (x, y [m], yaw [rad]); bisa ditimpa  x:= y:= yaw:=  saat launch
-#   junction_*    : (opsional) kebijakan percabangan khusus arena; bisa ditimpa  junction_policy:=  saat launch
 #   pdf           : (opsional) sumber gambar; maps/build_arena.py merender PDF -> track.png
 default_arena: arena_inspire
 
@@ -19,4 +19,3 @@ arena_test:
   width: 2.0
   height: 1.53
   spawn: {x: 0.783, y: 0.30, yaw: 1.5708}
-  junction_policy: straight

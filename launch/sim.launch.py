@@ -50,8 +50,12 @@ def _setup(context):
     spawn = ar.get('spawn', {})
     x, y, yaw = (lc(k).strip() or str(spawn.get(k, d)) for k, d in (('x', 0.0), ('y', 0.0), ('yaw', 0.0)))
 
+    # PID per arena: config/pid/<arena>.yaml (atau pid_file:=...). Ditumpuk di atas line_follower.yaml.
+    pid_arg = lc('pid_file').strip()
+    pid_cfg = Path(pid_arg) if pid_arg else ROOT / 'config' / 'pid' / f'{arena}.yaml'
+
     # Cek file lebih dulu: error jelas, bukan Gazebo yang menggantung.
-    need = [cfg, xacro_file, mdir / 'model.config',
+    need = [cfg, pid_cfg, xacro_file, mdir / 'model.config',
             mdir / 'meshes' / 'track.png',
             mdir / 'meshes' / 'track_black.stl',
             Path(pkg) / 'meshes' / 'base_link.stl',
@@ -64,27 +68,18 @@ def _setup(context):
         raise RuntimeError('File tidak ditemukan (sudah colcon build & source?):\n  ' + '\n  '.join(missing))
 
     # xacro diproses di sini -> kalau URDF salah, error langsung muncul di terminal.
-    ir_mode = lc('ir_mode').strip().lower()
-    if ir_mode not in ('ray', 'texture'):
-        raise RuntimeError(f"ir_mode={ir_mode!r} tidak valid (ray | texture)")
-    rate = lc('ir_rate').strip()                          # kosong = bawaan (ray 100 Hz)
-    urdf = xacro.process_file(str(xacro_file), mappings={
-        'ir_rays': 'true' if ir_mode == 'ray' else 'false',                # ray sensor hanya di mode ray
-        'ir_ground_truth': 'true' if ir_mode == 'texture' else 'false',    # p3d hanya di mode texture
-        **({'ir_ray_rate': rate} if (rate and ir_mode == 'ray') else {})}).toxml()
+    rate = lc('ir_rate').strip()                          # kosong = bawaan (100 Hz)
+    urdf = xacro.process_file(str(xacro_file), mappings={'ir_ray_rate': rate} if rate else {}).toxml()
     # Gazebo Classic sering gagal memuat package:// -> ganti ke path file absolut
     urdf = urdf.replace('package://lf_robot/', 'file://' + pkg + '/')
 
+    # Urutan prioritas parameter PID (yang belakangan menang): line_follower.yaml < config/pid/<arena>.yaml < argumen launch
     ov = {k: float(lc(k)) for k in ('kp', 'ki', 'kd', 'base_speed') if lc(k).strip() != ''}
-    for k in ('junction_policy', 'junction_sequence'):    # urutan prioritas: argumen launch > arenas.yaml > line_follower.yaml
-        if lc(k).strip() != '':
-            ov[k] = lc(k)
-        elif k in ar:
-            ov[k] = str(ar[k])
+    ov.update({k: lc(k) for k in ('junction_policy', 'junction_sequence') if lc(k).strip() != ''})
 
     print(f'[sim.launch] arena={arena} world={world or "empty"} spawn=({x}, {y}, yaw {yaw}) '
-          f'map={ar["width"]}x{ar["height"]} m ir_mode={ir_mode}'
-          + (f' override={ov}' if ov else ''), flush=True)
+          f'map={ar["width"]}x{ar["height"]} m ir_rate={rate or 100}Hz\n'
+          f'[sim.launch] PID: {pid_cfg}' + (f'  + argumen launch {ov}' if ov else ''), flush=True)
 
     actions = [
         # Cegah gzserver menggantung mencari model lewat internet.
@@ -105,13 +100,10 @@ def _setup(context):
     ]
     if _true(lc('ir_node')):
         actions.append(Node(package='lf_robot', executable='ir_sensor_node', output='screen',
-                            parameters=[str(cfg), {'mode': ir_mode,
-                                                   'track_image': str(mdir / 'meshes' / 'track.png'),
-                                                   'track_width': float(ar['width']),
-                                                   'track_height': float(ar['height'])}]))
+                            parameters=[str(cfg)]))
     if _true(lc('follow')):
         actions.append(Node(package='lf_robot', executable='line_follower_node',
-                            output='screen', parameters=[str(cfg), ov]))
+                            output='screen', parameters=[str(cfg), str(pid_cfg), ov]))
     return actions
 
 
@@ -128,11 +120,11 @@ def generate_launch_description():
         d('base_speed', default_value=''),
         d('junction_policy', default_value='', description='straight|left|right'),
         d('junction_sequence', default_value='', description='mis. "L,S,R"'),
+        d('pid_file', default_value='',
+          description='file PID/kecepatan/percabangan; kosong = config/pid/<arena>.yaml'),
         d('follow', default_value='true', description='false = robot hanya spawn'),
         d('ir_node', default_value='true', description='false = ir_sensor_node tidak dijalankan (isolasi masalah)'),
-        d('ir_mode', default_value='ray',
-          description='ray = IR reflektif (ray sensor + laser_retro map); texture = baca gambar lantai langsung'),
-        d('ir_rate', default_value='', description='Hz tiap sensor IR (mode ray); kosong = bawaan 100'),
+        d('ir_rate', default_value='', description='Hz tiap sensor IR reflektif; kosong = bawaan 100'),
         d('gui', default_value='true'),
         d('verbose', default_value='false'),
         d('spawn_delay', default_value='6.0'),

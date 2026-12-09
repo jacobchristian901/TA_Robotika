@@ -1,38 +1,33 @@
 #!/usr/bin/env python3
-"""Uji OFFLINE arah putar saat garis hilang (tanpa ROS/Gazebo). Robot unicycle dijalankan di atas texture map
+"""Uji OFFLINE arah putar saat garis hilang (tanpa ROS/Gazebo). Robot unicycle dijalankan di atas gambar map (track.png)
 dengan kode pid yang sama dgn node. Tiap kali garis hilang total, harness mencari 'arah benar' dengan memutar robot di
 tempat ke kiri/kanan pada pose itu (arah yang lebih dulu menemukan garis), lalu membandingkannya dgn keputusan pid.
-Pakai: python3 -I tests/lost_check.py [--arena arena_test] [--n 14] [--time 60] [--sweep-speed 0.0]
+Pakai: python3 -I tests/lost_check.py [--arena arena_test] [--time 60] [--sweep-speed 0.0]
 Laporan: jumlah kejadian hilang, % arah tepat, rata-rata waktu & jarak geser sampai garis ketemu lagi."""
 import argparse, math, os, sys
 import numpy as np
-import yaml
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
-ap.add_argument('--root', default=ROOT); ap.add_argument('--arena', default=None); ap.add_argument('--n', type=int, default=14)
+ap.add_argument('--root', default=ROOT); ap.add_argument('--arena', default=None)
 ap.add_argument('--time', type=float, default=60.0); ap.add_argument('--sweep-speed', type=float, default=None)
 ap.add_argument('--speeds', default='0.2,0.3'); ap.add_argument('--kps', default='')
 ap.add_argument('--set', nargs='*', default=[], help='timpa parameter, mis. edge_weight=2 trend_weight=1')
 a = ap.parse_args()
 sys.path.insert(0, os.path.join(a.root, 'src/lf_robot')); sys.path.insert(0, os.path.join(a.root, 'tests'))
 import _arena                                                                                    # noqa: E402
-from lf_robot.line_sensing import image_to_bit, circle_mask, bits_to_int, weights_from_y, FloorTexture   # noqa: E402
+from lf_robot.line_sensing import bits_to_int, weights_from_y                                    # noqa: E402
+from _floor import image_to_bit, circle_mask, FloorTexture                                       # noqa: E402
 from lf_robot.pid import LineFollowerPID                                                        # noqa: E402
 
-cfg = yaml.safe_load(open(os.path.join(a.root, 'config/line_follower.yaml')))['line_follower_node']['ros__parameters']
 AR = _arena.load(a.arena, a.root)
+cfg = _arena.controller_params(AR['name'], a.root)            # line_follower.yaml + config/pid/<arena>.yaml
+GEO = _arena.robot_geometry(a.root)                              # posisi sensor & skala dari URDF
 tex = np.array(Image.open(AR['png']).convert('RGB'))
-MW, MH, S = AR['width'], AR['height'], 0.8
+MW, MH, S = AR['width'], AR['height'], GEO['S']
 FLOOR = FloorTexture(tex, MW, MH)
-if a.n == 12:
-    UX = [0.105, 0.126, 0.1473] + [0.152] * 6 + [0.1473, 0.126, 0.105]
-    UY = [0.052, 0.0465, 0.036, 0.0215, 0.0129, 0.0043, -0.0043, -0.0129, -0.0215, -0.036, -0.0465, -0.052]
-else:
-    UX = [0.105, 0.126, 0.1386, 0.1504, 0.152, 0.152, 0.152, 0.152, 0.152, 0.152, 0.1504, 0.1386, 0.126, 0.105]
-    UY = [0.052, 0.0465, 0.0415, 0.034, 0.025, 0.015, 0.005, -0.005, -0.015, -0.025, -0.034, -0.0415, -0.0465, -0.052]
-SX = [v * S for v in UX]; SY = [v * S for v in UY]
+SX = [x * S for x, _ in GEO['POS']]; SY = [y * S for _, y in GEO['POS']]
 IR_R, IR_PX = 0.0025 * S, 8
 MASK = circle_mask(IR_PX, IR_PX)
 
@@ -57,7 +52,7 @@ if a.sweep_speed is not None:
     keys['lost_sweep_speed'] = a.sweep_speed
 for kv in a.set:
     k_, v_ = kv.split('='); keys[k_] = float(v_)
-front = cfg.get('front_idx', [2, 9]) if a.n == 12 else [2, 11]
+front = cfg.get('front_idx', [2, 11])
 dt = 1 / 60
 def _off(d, dth):                                    # geser sisi kiri robot sejauh d (m) + putar dth (rad) dari pose spawn arena
     return (AR['x'] - d * math.sin(AR['yaw']), AR['y'] + d * math.cos(AR['yaw']), AR['yaw'] + dth)
@@ -105,5 +100,5 @@ for spd in [float(v) for v in a.speeds.split(',')]:
                     break
 n = max(tot['ev'], 1)
 print(f"frame tanpa garis={100*tot['lostfr']/max(tot['frames'],1):.1f}%", end='  ')
-print(f"sensor={a.n} kejadian hilang={tot['ev']} arah tepat={tot['ok']} ({100*tot['ok']/n:.0f}%) kasus jelas(selisih>=0.15rad)={tot['clear_ok']}/{tot['clear']} ({100*tot['clear_ok']/max(tot['clear'],1):.0f}%) "
+print(f"sensor={len(SX)} kejadian hilang={tot['ev']} arah tepat={tot['ok']} ({100*tot['ok']/n:.0f}%) kasus jelas(selisih>=0.15rad)={tot['clear_ok']}/{tot['clear']} ({100*tot['clear_ok']/max(tot['clear'],1):.0f}%) "
       f"ekstra putaran salah arah rata2={tot['extra']/n:.2f} rad  waktu pulih rata2={tot['rec_t']/n:.2f}s  geser rata2={100*tot['drift']/n:.1f} cm")

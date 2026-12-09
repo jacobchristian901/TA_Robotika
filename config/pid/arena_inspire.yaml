@@ -1,0 +1,27 @@
+# Pengaturan PID + kecepatan + percabangan untuk arena_inspire (arena sebelumnya, INSPIRE 2026).
+# Dipakai otomatis oleh launch bila  arena:=arena_inspire  (lihat README bagian "PID per arena").
+#
+# Urutan prioritas (yang di bawah menang):
+#   1. config/line_follower.yaml    parameter bersama semua arena (sensor, ingatan garis, area hitam, dst.)
+#   2. file ini                     nilai khusus arena ini
+#   3. argumen launch               kp:= ki:= kd:= base_speed:= junction_policy:= junction_sequence:=
+# Boleh menambah parameter line_follower_node lain di sini (mis. lost_speed, edge_weight); yang ada di file ini
+# menimpa nilai di line_follower.yaml. Parameter yang tidak ditulis di sini memakai nilai line_follower.yaml.
+# Cek rentang & tipe sebelum launch:  python3 tests/check_config.py
+line_follower_node:
+  ros__parameters:
+    # --- PID (satuan error = jarak antar sensor, rentang +-5.5) ---
+    kp: 0.40
+    ki: 0.25
+    kd: 0.03
+    setpoint: 0.0            # 0.0 = garis tepat di tengah array
+    integral_limit: 100.0    # NB: node hanya menerima 0..50; di luar rentang diganti default 5.0 (check_config.py menandainya)
+    # --- kecepatan ---
+    base_speed: 0.175         # m/s
+    turn_slowdown: 0.45      # 0..1, kecepatan dikurangi sampai (1-x) saat error maksimum
+    max_angular: 3.14        # rad/s
+    # --- percabangan ---
+    junction_policy: left   # straight | left | right  (dipakai bila junction_sequence habis)
+    junction_sequence: " "     
+       # putaran ideal :R,L,L,R,R,L,R,L,L,R,L,S,L,S,L,R,R,R,S,S,S,S,R,S,S,R,S,L,S,R,S,R,,R,S,L,R,S
+       # keputusan per percabangan, urut, mis. "L,S,R" (L=kiri S=lurus R=kanan)

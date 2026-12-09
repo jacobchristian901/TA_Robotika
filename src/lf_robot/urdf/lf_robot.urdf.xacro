@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- LF_TARobo: URDF asli + (1) base_footprint dengan depan = +X, (2) arah putar roda diseragamkan,
      (3) 14 sensor IR reflektif: tiap sensor = ray sensor (sinar ke lantai) yang membaca laser_retro permukaan map
-     (mode ray; mode texture tetap tersedia sebagai cadangan), (4) plugin diff drive. -->
+     (4) plugin diff drive. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="LF_TARobo">
 
   <!-- ===== SKALA ROBOT: ubah angka ini saja (1.0 = ukuran asli STL, 0.6 = 60%). Semua dimensi, massa,
@@ -17,15 +17,13 @@
        lantai; sudut sebar sinar dihitung dari tinggi ir_z. ir_z = 4 mm dipilih karena dari hasil ray-cast mesh
        base_link, pada tinggi ini sinar tidak mengenai badan robot (pada 8 mm sebagian sensor mengenainya).
        Samakan dgn config/line_follower.yaml: jumlah sensor, on_ratio, ir_white, ir_black. -->
-  <xacro:arg name="ir_rays" default="true"/>           <!-- true = 14 sensor IR reflektif (ray sensor, tanpa render) -->
-  <xacro:arg name="ir_ground_truth" default="false"/>  <!-- true = publish pose asli utk mode texture (ringan) -->
   <xacro:arg name="ir_ray_rate" default="100"/>        <!-- Hz tiap sensor IR reflektif -->
   <xacro:property name="ir_z"        value="${0.004*s}"/>    <!-- tinggi sensor IR dari lantai (m) -->
   <xacro:property name="ir_patch_r"  value="${0.0025*s}"/>   <!-- radius bintik yang dibaca tiap sensor di lantai (m) -->
   <xacro:property name="ir_ray_rate_hz" value="$(arg ir_ray_rate)"/>
   <!-- Sensor IR reflektif: ir_ray_n sinar tersebar melintang (kiri-kanan robot) di dalam bintik berjari-jari ir_patch_r
        di lantai. Tiap sinar mengembalikan 'laser_retro' permukaan yang ditabrak: lantai putih (world) = tinggi,
-       area hitam map (maps/models/track/meshes/track_black.stl) = rendah. ir_node merata-ratakan sinar jadi 1 bit. -->
+       area hitam map (maps/models/<arena>/meshes/track_black.stl) = rendah. ir_sensor_node merata-ratakan sinar jadi 1 bit. -->
   <xacro:property name="ir_ray_n"    value="5"/>
   <xacro:property name="ir_ray_half" value="${atan2(ir_patch_r, ir_z)}"/>   <!-- setengah sudut sebar (rad) -->
   <xacro:property name="ir_retro_robot" value="255"/>   <!-- badan robot dibaca 'putih' supaya tidak pernah jadi garis palsu -->
@@ -143,7 +141,6 @@
     </joint>
     <gazebo reference="ir_${idx}"><material>Gazebo/Red</material></gazebo>
     <gazebo reference="ir_${idx}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
-    <xacro:if value="$(arg ir_rays)">
       <gazebo reference="ir_${idx}">
         <sensor type="ray" name="ir_ray_${idx}">
           <always_on>true</always_on>
@@ -168,7 +165,6 @@
           </plugin>
         </sensor>
       </gazebo>
-    </xacro:if>
   </xacro:macro>
 
 
@@ -212,19 +208,6 @@
        (jarak 10 mm di tengah, makin menjauh ke sayap U), lalu sensor sudut & lengan U (idx 0,1,2 dan 11,12,13;
        ujung lengan = x 0.105). Posisi diberi skala "s" di macro. Ray-cast: tak ada sensor yang melihat badan. -->
 
-  <!-- Mode texture: pose asli robot (ground truth) dipakai ir_sensor_node untuk membaca texture lantai di bawah
-       tiap sensor tanpa render. base_link di-lump ke base_footprint oleh Gazebo, jadi body = base_footprint
-       (bila log menyebut body tidak ditemukan, ganti ke base_link dan set gt_body_frame: base_link di yaml). -->
-  <xacro:if value="$(arg ir_ground_truth)">
-    <gazebo>
-      <plugin name="ir_ground_truth" filename="libgazebo_ros_p3d.so">
-        <ros><namespace>/ir_sensors</namespace><remapping>odom:=ground_truth</remapping></ros>
-        <body_name>base_footprint</body_name>
-        <frame_name>world</frame_name>
-        <update_rate>100.0</update_rate>
-      </plugin>
-    </gazebo>
-  </xacro:if>
   <xacro:ir_sensor idx="0" x="0.105" y="0.052"/>
   <xacro:ir_sensor idx="1" x="0.126" y="0.0465"/>
   <xacro:ir_sensor idx="2" x="0.1386" y="0.0415"/>

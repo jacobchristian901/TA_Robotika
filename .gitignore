@@ -3,5 +3,4 @@ install/
 log/
 __pycache__/
 data/bags/*
-data/raw/*
 !data/*/.gitkeep

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """PID line follower. Subscribe /line_sensor/state (Int32), publish /cmd_vel (Twist).
-Parameter diatur lewat config/line_follower.yaml, atau saat jalan:
+Parameter diatur lewat config/line_follower.yaml (bersama) + config/pid/<arena>.yaml (per arena; launch memuat
+keduanya berurutan), atau saat jalan:
     ros2 param set  /line_follower_node kp 0.8
-    ros2 param load /line_follower_node /ws/config/line_follower.yaml
+    ros2 param load /line_follower_node /ws/config/pid/arena_test.yaml
 Nilai di luar rentang (RANGES) ditolak dan robot tetap jalan dengan nilai lama."""
 import rclpy
 from rclpy.node import Node
