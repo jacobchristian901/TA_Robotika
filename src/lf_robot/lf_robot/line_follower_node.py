@@ -33,8 +33,8 @@ STR_CHOICES = {'junction_policy': ('straight', 'left', 'right'), 'fork_prefer': 
 RANGES = {
     'kp': (0.0, 50.0), 'ki': (0.0, 50.0), 'kd': (0.0, 50.0), 'setpoint': (-8.0, 8.0),
     'base_speed': (0.0, 1.0), 'turn_slowdown': (0.0, 1.0),
-    'max_angular': (-6.0, 6.0), 'integral_limit': (0.0, 50.0),
-    'lost_speed': (0.0, 0.5), 'lost_sweep_speed': (0.0, 0.5), 'lost_angular': (0.1, 6.0), 'sensor_timeout': (0.05, 5.0),
+    'max_angular': (-6.0, 6.0), 'integral_limit': (0.0, 100.0),
+    'lost_speed': (0.0, 0.5), 'lost_sweep_speed': (0.0, 0.5), 'lost_angular': (0.1, 7.0), 'sensor_timeout': (0.05, 5.0),
     'memory_decay': (0.0, 1.0), 'steer_memory_weight': (0.0, 5.0),
     'trend_weight': (0.0, 5.0), 'lost_sweep_angle': (0.1, 6.3),
     'trend_frames': (2.0, 30.0), 'edge_weight': (0.0, 10.0), 'edge_frac': (0.1, 1.0), 'edge_frames': (1.0, 30.0),
